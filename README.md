@@ -12,7 +12,7 @@ Releases) with a **GitHub Pages landing page**.
 
 ## Download
 
-First public build: [v0.1.0](https://github.com/marvel-254/millo/releases/tag/v0.1.0) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
+Current build: [v0.1.1](https://github.com/marvel-254/millo/releases/tag/v0.1.1) or [latest releases](https://github.com/marvel-254/millo/releases/latest) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
 
 - Android, arm64 APK.
 - Install: allow unknown apps, then open the APK.
@@ -62,20 +62,14 @@ The prototype covers **6 flows / 12 screens**, each with a Light and Dark varian
 ```
 lib/
   main.dart              # App entry point
-  app/                   # App widget, theme setup
-  theme/                 # Warm Glass color tokens, typography, ambient washes
-  screens/
-    onboarding/          # Welcome + AI Brief
-    auth/                # Login
-    inbox/               # Inbox, thread list, floating nav
-    assistant/           # AI assistant sheet
-    settings/            # Settings
-    compose/             # Compose / reply
-  widgets/               # Glass card, buttons, inputs, avatar, nav pill
-  data/                  # Model classes, mock seed data
+  screens/               # welcome, shell, inbox, thread detail, assistant, drafts, settings
+  state/                 # app settings and thread store
+  models/                # thread, message, draft
+  data/                  # mock seed data
+  theme/                 # Warm Glass tokens and vendored Phosphor icons
+  widgets/               # glass card, ambient background
 assets/
   logos/                 # Millo brand mark
-web/                     # Web target (not primary; app dist is Android APK)
 ```
 
 The HTML/Tailwind prototype that this app is ported from lives in
