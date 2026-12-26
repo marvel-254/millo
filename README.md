@@ -8,7 +8,15 @@ backgrounds — soft peach, sand, and coral radial washes that give floating car
 physical depth without heavy drop shadows or dark-mode neon clichés.
 
 Built with **Flutter** (Dart), targeting **Android** (APK distribution via GitHub
-Releases) with a **Vercel-hosted static landing page**.
+Releases) with a **GitHub Pages landing page**.
+
+## Download
+
+First public build: [v0.1.0](https://github.com/marvel-254/millo/releases/tag/v0.1.0) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
+
+- Android, arm64 APK.
+- Install: allow unknown apps, then open the APK.
+- Updates: use the release page and install the new APK over the existing one (same signing key).
 
 ---
 
@@ -31,7 +39,7 @@ Project tokens live in the design reference:
 | Display fonts | Plus Jakarta Sans |
 | Body fonts | Rubik |
 | Mono fonts | Geist Mono (`tabular-nums` for timestamps, ports, API keys) |
-| Icons | `phosphor_flutter` (regular for inactive, fill for active) |
+| Icons | Vendored Phosphor icons in `lib/theme/phosphor.dart` (regular for inactive, fill for active) |
 | Glass | `ClipRRect` + `BackdropFilter`, blur σ 20–28, 1px translucent borders |
 | Radii | 8 / 12 / 16 / 20 / 28 / `9999` (pill) |
 | Motion | Warm spring `Cubic(0.22, 1.0, 0.36, 1.0)`, 120–500 ms |
@@ -79,8 +87,8 @@ The HTML/Tailwind prototype that this app is ported from lives in
 | :--- | :--- | :--- |
 | App source | `lib/` | In progress |
 | CI / CD (build + release APK) | `.github/workflows/` | See handoff |
-| Distributable APK | GitHub Releases | Pending first tagged release |
-| Landing page | Vercel (static `landing/`) | Pending Vercel auth token |
+| Distributable APK | GitHub Releases | v0.1.0 (arm64-v8a) |
+| Landing page | GitHub Pages (`/docs`) | Live at marvel-254.github.io/millo |
 
 ## Local development
 
@@ -103,9 +111,9 @@ flutter run
 flutter build apk --release
 ```
 
-> **Note:** this machine cannot build locally (insufficient RAM/CPU). CI builds
-> the APK on GitHub hosted runners and attaches it to Releases; that's the
-> canonical build pipeline.
+> **Note:** this machine's Android SDK is incomplete, so local APK builds fail
+> with a missing build-tools error. CI builds the APK on GitHub hosted runners
+> and attaches it to Releases; that's the canonical build pipeline.
 
 Generated APK: `build/app/outputs/flutter-apk/app-release.apk`
 
@@ -117,7 +125,6 @@ names, and where each secret is consumed are documented in
 [`handoff.md`](handoff.md).
 
 - Android signing keystore + passwords — release build signing
-- `VERCEL_TOKEN` / Git integration — landing page deployment
 - Optional: `GH_TOKEN` for release automation
 
 ## Getting help
