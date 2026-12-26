@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Millo: prototype source archives (large, local only)
+prototype.zip
+stitch_threadmymail_ai_client/
