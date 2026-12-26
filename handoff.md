@@ -30,9 +30,12 @@ Last updated: 2026-12-26
 - Repo `marvel-254/millo` is **public**, `main` clean and in sync with origin.
 - Latest commit fixes the APK artifact name (`app-arm64-v8a-release.apk`) and CI
   is green on main.
-- `lib/main.dart` is **still the default Flutter counter demo** (122 lines).
-  No theme, screens, nav, or data layer yet.
-- `test/widget_test.dart` is the default counter test.
+- `lib/main.dart` now mounts the Warm Glass theme and the welcome screen.
+  Theme tokens, ambient background, glass card, and the welcome hero are in.
+- Phosphor icons and fonts are vendored in `assets/fonts` with a small
+  `lib/theme/phosphor.dart` registry: `phosphor_flutter 2.1.0` does not compile
+  against Flutter 3.47 because it extends `IconData`, which is final.
+- `test/widget_test.dart` has two passing tests (phone and small-phone layout).
 - No landing page. **No releases yet. No signing secrets configured.**
 - Prototype source and both design `.md` files are local-only and gitignored.
   The authoritative spec is
@@ -134,13 +137,12 @@ locally for fast feedback.
 
 1. **Enable releases:** generate the keystore, back it up, set the four secrets,
    then push a `v0.1.0` tag and confirm a signed release APK appears.
-2. **App shell:** theme tokens for both brightnesses, ambient washes, glass
-   widget, typography helpers, Phosphor icon set, routing, and the nav shell with
-   the expanded dock collapsing to a pill on scroll. Bundle Plus Jakarta Sans,
-   Rubik, and Geist Mono as assets rather than runtime `google_fonts` fetches.
-3. **Screens** in prototype order with mock data: welcome, AI brief, sign in,
-   inbox, thread detail/reply, assistant sheet, settings. Replace the default
-   counter test with a real smoke test.
+2. **Navigation shell:** routing plus the dock that collapses to a pill on
+   scroll. Bundle Plus Jakarta Sans, Rubik, and Geist Mono as assets rather
+   than runtime `google_fonts` fetches.
+3. **Screens** in prototype order with mock data: AI brief, sign in,
+   inbox, thread detail/reply, assistant sheet, settings. Replace the counter
+   test with real smoke tests as screens land.
 4. **Landing page:** static `landing/` (or repo root) matching Warm Glass, deploy
    via Cloudflare Pages Git integration. One download button pointing at the latest
    release, plus a `latest.json` for in-app update prompts.
