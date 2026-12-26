@@ -1,0 +1,126 @@
+# Millo
+
+> AI-assisted mobile email client. **Warm Glass** design.
+
+Millo is an email client built for startup founders and operators who want clarity
+over inbox noise. It pairs **translucent frosted glass** with warm, sunlit ambient
+backgrounds — soft peach, sand, and coral radial washes that give floating cards
+physical depth without heavy drop shadows or dark-mode neon clichés.
+
+Built with **Flutter** (Dart), targeting **Android** (APK distribution via GitHub
+Releases) with a **Vercel-hosted static landing page**.
+
+---
+
+## Design — Warm Glass
+
+Project tokens live in the design reference:
+
+- `stitch_threadmymail_ai_client/millo_design_system.md` — design-system tokens
+  (color, typography, spacing, elevation, shapes, motion, voice).
+- `stitch_threadmymail_ai_client/millo_flutter_design_spec.md` — Flutter-specific
+  spec: color tokens, Google Fonts typography, Phosphor icons, glassmorphism
+  (`BackdropFilter`) blur/border table, and the collapsible bottom-navigation
+  behavior.
+
+| Area | Spec |
+| :--- | :--- |
+| Primary / accent | Burnt Coral `#9B2F00` / Crimson Rose `#BA0035` |
+| Canvas (light) | Sunlit Sand `#FDF9F5` |
+| Canvas (dark) | Warm espresso-charcoal `#141311` |
+| Display fonts | Plus Jakarta Sans |
+| Body fonts | Rubik |
+| Mono fonts | Geist Mono (`tabular-nums` for timestamps, ports, API keys) |
+| Icons | `phosphor_flutter` (regular for inactive, fill for active) |
+| Glass | `ClipRRect` + `BackdropFilter`, blur σ 20–28, 1px translucent borders |
+| Radii | 8 / 12 / 16 / 20 / 28 / `9999` (pill) |
+| Motion | Warm spring `Cubic(0.22, 1.0, 0.36, 1.0)`, 120–500 ms |
+
+## Screens
+
+The prototype covers **6 flows / 12 screens**, each with a Light and Dark variant:
+
+| Flow | Screens |
+| :--- | :--- |
+| Onboarding | Welcome (3D hero + value prop), AI Brief preview |
+| Login | Google SSO, passkey / biometric, email + password |
+| Inbox | Search, unread filter, thread list, collapsible floating nav |
+| AI Assistant | Millo chat sheet, thread summaries, quick-reply composer |
+| Settings | Theme (Light / Dark / System), BYOK AI provider keys, SMTP config |
+| Compose | Drafting and replying within threads |
+
+## Project structure
+
+```
+lib/
+  main.dart              # App entry point
+  app/                   # App widget, theme setup
+  theme/                 # Warm Glass color tokens, typography, ambient washes
+  screens/
+    onboarding/          # Welcome + AI Brief
+    auth/                # Login
+    inbox/               # Inbox, thread list, floating nav
+    assistant/           # AI assistant sheet
+    settings/            # Settings
+    compose/             # Compose / reply
+  widgets/               # Glass card, buttons, inputs, avatar, nav pill
+  data/                  # Model classes, mock seed data
+assets/
+  logos/                 # Millo brand mark
+web/                     # Web target (not primary; app dist is Android APK)
+```
+
+The HTML/Tailwind prototype that this app is ported from lives in
+`stitch_threadmymail_ai_client/` (one `code.html` per screen, light + `_dark`).
+
+## Repo layout & automation
+
+| Piece | Where | Status |
+| :--- | :--- | :--- |
+| App source | `lib/` | In progress |
+| CI / CD (build + release APK) | `.github/workflows/` | See handoff |
+| Distributable APK | GitHub Releases | Pending first tagged release |
+| Landing page | Vercel (static `landing/`) | Pending Vercel auth token |
+
+## Local development
+
+Prerequisites: Flutter `>= 3.13` Dart SDK constraint (project pins `sdk: ^3.13.7`).
+
+```bash
+# Get dependencies
+flutter pub get
+
+# Static analysis
+flutter analyze
+
+# Run tests
+flutter test
+
+# Run on a connected device / emulator
+flutter run
+
+# Build a release APK
+flutter build apk --release
+```
+
+> **Note:** this machine cannot build locally (insufficient RAM/CPU). CI builds
+> the APK on GitHub hosted runners and attaches it to Releases; that's the
+> canonical build pipeline.
+
+Generated APK: `build/app/outputs/flutter-apk/app-release.apk`
+
+## Configuration & secrets
+
+Secrets are configured in GitHub repository settings (Settings → Secrets and
+variables → Actions) and are required for the release workflow. Details,
+names, and where each secret is consumed are documented in
+[`handoff.md`](handoff.md).
+
+- Android signing keystore + passwords — release build signing
+- `VERCEL_TOKEN` / Git integration — landing page deployment
+- Optional: `GH_TOKEN` for release automation
+
+## Getting help
+
+- Open issues/PRs against this repository.
+- See [`handoff.md`](handoff.md) for the working state of each track.
