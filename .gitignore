@@ -50,3 +50,6 @@ app.*.map.json
 # Millo: prototype source archives (large, local only)
 prototype.zip
 stitch_threadmymail_ai_client/
+
+# OpenClaude local settings
+.openclaude/settings.local.json
