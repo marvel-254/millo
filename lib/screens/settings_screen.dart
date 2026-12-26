@@ -19,6 +19,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _port = TextEditingController();
   late final TextEditingController _user = TextEditingController();
   late final TextEditingController _password = TextEditingController();
+  late final TextEditingController _baseUrl = TextEditingController();
+  late final TextEditingController _model = TextEditingController();
 
   bool _showKey = false;
   bool _showPassword = false;
@@ -45,6 +47,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _port.text = '${widget.settings.smtpPort}';
     _user.text = widget.settings.smtpUser;
     _password.text = widget.settings.smtpPassword;
+    _baseUrl.text = widget.settings.aiBaseUrl;
+    _model.text = widget.settings.aiModel;
   }
 
   @override
@@ -55,6 +59,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _port.dispose();
     _user.dispose();
     _password.dispose();
+    _baseUrl.dispose();
+    _model.dispose();
     super.dispose();
   }
 
@@ -64,6 +70,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     widget.settings.smtpPort = int.tryParse(_port.text) ?? 587;
     widget.settings.smtpUser = _user.text.trim();
     widget.settings.smtpPassword = _password.text;
+    widget.settings.aiBaseUrl = _baseUrl.text.trim();
+    widget.settings.aiModel = _model.text.trim();
     widget.settings.save();
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -142,9 +150,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _baseUrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Endpoint',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _model,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Model',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
-                      'Stored on this device. This build does not connect to a provider yet.',
+                      'Stored on this device and sent only to your endpoint.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -187,7 +217,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: null,
                 title: 'About',
                 child: Text(
-                  'Millo 0.1.0. Local-first. No account, no server.',
+                  'Millo. Local-first. No account, no server.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),

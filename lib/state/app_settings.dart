@@ -8,6 +8,8 @@ class AppSettings extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.system;
   String aiApiKey = '';
+  String aiBaseUrl = 'https://api.openai.com/v1/chat/completions';
+  String aiModel = 'gpt-4o-mini';
   String smtpHost = 'smtp.example.com';
   int smtpPort = 587;
   String smtpUser = '';
@@ -18,6 +20,8 @@ class AppSettings extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     themeMode = _themeModeFromString(prefs.getString('themeMode'));
     aiApiKey = prefs.getString('aiApiKey') ?? '';
+    aiBaseUrl = prefs.getString('aiBaseUrl') ?? 'https://api.openai.com/v1/chat/completions';
+    aiModel = prefs.getString('aiModel') ?? 'gpt-4o-mini';
     smtpHost = prefs.getString('smtpHost') ?? 'smtp.example.com';
     smtpPort = prefs.getInt('smtpPort') ?? 587;
     smtpUser = prefs.getString('smtpUser') ?? '';
@@ -30,6 +34,8 @@ class AppSettings extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('themeMode', themeMode.name);
     await prefs.setString('aiApiKey', aiApiKey);
+    await prefs.setString('aiBaseUrl', aiBaseUrl);
+    await prefs.setString('aiModel', aiModel);
     await prefs.setString('smtpHost', smtpHost);
     await prefs.setInt('smtpPort', smtpPort);
     await prefs.setString('smtpUser', smtpUser);

@@ -4,6 +4,7 @@ import 'package:millo_app/screens/assistant_screen.dart';
 import 'package:millo_app/screens/drafts_screen.dart';
 import 'package:millo_app/screens/inbox_screen.dart';
 import 'package:millo_app/screens/settings_screen.dart';
+import 'package:millo_app/services/ai_service.dart';
 import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
@@ -28,9 +29,11 @@ class _MilloShellState extends State<MilloShell> {
   int _tab = 0;
   double _lastOffset = 0;
   final ValueNotifier<bool> _expanded = ValueNotifier<bool>(true);
+  late final AiService _aiService = AiService();
 
   @override
   void dispose() {
+    _aiService.dispose();
     _expanded.dispose();
     super.dispose();
   }
@@ -63,7 +66,7 @@ class _MilloShellState extends State<MilloShell> {
           index: _tab,
           children: [
             InboxScreen(store: widget.threads),
-            AssistantScreen(),
+            AssistantScreen(settings: widget.settings, aiService: _aiService),
             DraftsScreen(store: widget.threads),
             SettingsScreen(settings: widget.settings),
           ],

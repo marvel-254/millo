@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'package:millo_app/services/ai_service.dart';
+import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/theme/phosphor.dart';
 
 class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({super.key});
+  const AssistantScreen({
+    super.key,
+    required this.settings,
+    required this.aiService,
+  });
+
+  final AppSettings settings;
+  final AiService aiService;
 
   @override
   State<AssistantScreen> createState() => _AssistantScreenState();
@@ -31,6 +40,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   ];
 
   final TextEditingController _controller = TextEditingController();
+  bool _busy = false;
 
   static const List<String> _prompts = [
     'Summarize unread',
@@ -44,40 +54,69 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.dispose();
   }
 
-  void _send(String text, {String? reply}) {
+  Future<void> _send(String text) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty || _busy) return;
 
     setState(() {
       _messages.add(
         _ChatMessage(fromMe: true, body: trimmed, time: 'Just now'),
       );
-      _messages.add(
-        _ChatMessage(
-          fromMe: false,
-          body: reply ?? 'Noted. I will keep this on your device.',
-          time: 'Just now',
-        ),
-      );
+      _controller.clear();
+      _busy = true;
     });
-    _controller.clear();
+
+    if (!widget.settings.loaded || widget.settings.aiApiKey.isEmpty) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _showMessage('Add an AI API key in Settings to use Millo.');
+      return;
+    }
+
+    try {
+      final reply = await widget.aiService.complete(
+        endpoint: widget.settings.aiBaseUrl,
+        apiKey: widget.settings.aiApiKey,
+        model: widget.settings.aiModel,
+        messages: [
+          const {
+            'role': 'system',
+            'content': 'You are Millo, a concise email assistant. Answer in '
+                'plain text, keep it short, and do not invent email details.',
+          },
+          {'role': 'user', 'content': trimmed},
+        ],
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          _ChatMessage(fromMe: false, body: reply, time: 'Just now'),
+        );
+        _busy = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _showMessage(
+        'Millo could not reach the AI provider. Check your endpoint and key, '
+        'then try again.',
+      );
+    }
   }
 
-  String _replyFor(String prompt) {
-    return switch (prompt) {
-      'Summarize unread' => 'Four threads need attention. Sam Rivera is asking '
-          'about the lease renewal and parking, and the Kilimani listing is new.',
-      'Draft a reply' => 'I can draft a reply to Sam. Say the word and I will '
-          'keep it on your device.',
-      _ => 'The lease signature is the only hard deadline this week.',
-    };
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final canSend = _controller.text.trim().isNotEmpty;
+    final canSend = _controller.text.trim().isNotEmpty && !_busy;
+    final connected = widget.settings.loaded && widget.settings.aiApiKey.isNotEmpty;
 
     return SafeArea(
       bottom: false,
@@ -98,30 +137,36 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   child: Icon(PhRegular.sparkle, color: colors.primary),
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Millo', style: theme.textTheme.titleMedium),
-                    Text(
-                      'Local demo assistant',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Millo', style: theme.textTheme.titleMedium),
+                      Text(
+                        connected ? 'AI assistant' : 'Add a key to start',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.12),
+                    color: connected
+                        ? colors.primary.withValues(alpha: 0.12)
+                        : colors.surfaceContainerHighest.withValues(alpha: 0.60),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Demo',
+                    connected ? 'Connected' : 'No key',
                     style: TextStyle(
                       fontSize: 12,
-                      color: colors.primary,
+                      color: connected ? colors.primary : colors.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -138,7 +183,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   for (final prompt in _prompts) ...[
                     ActionChip(
                       label: Text(prompt),
-                      onPressed: () => _send(prompt, reply: _replyFor(prompt)),
+                      onPressed: _busy ? null : () => _send(prompt),
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -149,11 +194,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              itemCount: _messages.length,
+              itemCount: _messages.length + (_busy ? 1 : 0),
               itemBuilder: (context, index) {
-                final message = _messages[index];
+                if (_busy && index == _messages.length) {
+                  return const _TypingIndicator();
+                }
                 return _ChatBubble(
-                  message: message,
+                  message: _messages[index],
                   dark: theme.brightness == Brightness.dark,
                 );
               },
@@ -205,8 +252,59 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 }
 
+class _TypingIndicator extends StatelessWidget {
+  const _TypingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.60),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Millo is thinking',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ChatMessage {
-  const _ChatMessage({required this.fromMe, required this.body, required this.time});
+  const _ChatMessage({
+    required this.fromMe,
+    required this.body,
+    required this.time,
+  });
 
   final bool fromMe;
   final String body;
@@ -214,7 +312,10 @@ class _ChatMessage {
 }
 
 class _ChatBubble extends StatelessWidget {
-  const _ChatBubble({required this.message, required this.dark});
+  const _ChatBubble({
+    required this.message,
+    required this.dark,
+  });
 
   final _ChatMessage message;
   final bool dark;

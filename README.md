@@ -20,6 +20,12 @@ Current build: [v0.1.1](https://github.com/marvel-254/millo/releases/tag/v0.1.1)
 
 ---
 
+## AI assistant
+
+The assistant calls an OpenAI-compatible chat completions endpoint using the API key saved in Settings. Set the endpoint and model there; the key stays on the device. If no key is saved, the assistant asks you to add one.
+
+---
+
 ## Design — Warm Glass
 
 Project tokens live in the design reference:
