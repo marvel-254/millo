@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Millo, your inbox without the noise</title>
+  <meta name="description" content="Millo is an early-access Android email client with a warm glass interface. No account, no server.">
+  <meta property="og:title" content="Millo">
+  <meta property="og:description" content="Your inbox, without the noise.">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&family=Rubik:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="glow glow-one" aria-hidden="true"></div>
+  <div class="glow glow-two" aria-hidden="true"></div>
+
+  <header class="header">
+    <a class="brand" href="./">
+      <img src="logo.png" alt="" width="32" height="32">
+      <span>Millo</span>
+    </a>
+    <span class="status">Early access</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Android email client</p>
+        <h1>Your inbox,<br>without the noise.</h1>
+        <p class="lede">Important messages from real people rise to the top. Receipts and newsletters stay quietly tucked away.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/marvel-254/millo/releases/latest">Download the APK</a>
+          <a class="button ghost" href="#install">How to install</a>
+        </div>
+        <p class="note">First public build. Android on an arm64 device. You may need to allow installation from unknown apps.</p>
+      </div>
+
+      <div class="hero-visual">
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-bar">
+              <span>Inbox</span>
+              <span class="badge">4 unread</span>
+            </div>
+            <article class="thread unread">
+              <span class="avatar">S</span>
+              <div class="thread-body">
+                <strong>Sam Rivera<small>Lease renewal: Suite 4B</small></strong>
+                <em>Hey Maya, can you sign the updated PDF before Friday?</em>
+              </div>
+              <span class="time">10:42</span>
+            </article>
+            <article class="thread">
+              <span class="avatar">H</span>
+              <div class="thread-body">
+                <strong>Hannah Brooks<small>Re: Team lunch next Tuesday</small></strong>
+                <em>Confirmed with the kitchen for 18 people.</em>
+              </div>
+              <span class="time">9:18</span>
+            </article>
+            <article class="thread">
+              <span class="avatar">S</span>
+              <div class="thread-body">
+                <strong>Stripe<small>Payout of $4,280.00 on the way</small></strong>
+                <em>Your weekly transfer to Chase checking will arrive tomorrow.</em>
+              </div>
+              <span class="time">Yesterday</span>
+            </article>
+          </div>
+        </div>
+        <div class="float-card">
+          <span>Local first</span>
+          <p>No account. No server.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="this-build">
+      <h2>This build</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Welcome flow</h3>
+          <p>The first screen, with the Warm Glass look and a short value proposition.</p>
+        </article>
+        <article class="card">
+          <h3>Local by design</h3>
+          <p>The app connects directly to your AI and email providers. There is no backend in this build.</p>
+        </article>
+        <article class="card">
+          <h3>Android only</h3>
+          <p>An arm64 APK distributed through GitHub Releases. No Play Store listing.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="coming">
+      <h2>Coming next</h2>
+      <ul class="ticks">
+        <li>Inbox with search, unread filter, and the collapsible navigation dock.</li>
+        <li>Thread view and reply, plus the Millo assistant.</li>
+        <li>Settings for theme, AI provider keys, and SMTP.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="install">
+      <h2>How to install</h2>
+      <ol class="steps">
+        <li><span>1</span><p>Download the APK from the <a href="https://github.com/marvel-254/millo/releases/latest">latest release</a>.</p></li>
+        <li><span>2</span><p>Transfer it to your phone, or download it directly in the browser.</p></li>
+        <li><span>3</span><p>When Android asks, allow your browser or file manager to install unknown apps.</p></li>
+        <li><span>4</span><p>Open the APK and install. If Play Protect warns, choose install anyway for this early build.</p></li>
+      </ol>
+      <p class="note">This build is signed with a private release key. Use the release page for future updates.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Millo. Early access, distributed through <a href="https://github.com/marvel-254/millo/releases">GitHub Releases</a>.</p>
+    <p class="muted">No account, no server, no tracking. Your provider keys stay on your device.</p>
+  </footer>
+</body>
+</html>
