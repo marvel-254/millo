@@ -40,13 +40,31 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      - name: Require signing secrets for tagged releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$ANDROID_KEYSTORE" ] && missing="$missing ANDROID_KEYSTORE"
+          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$ANDROID_KEY_ALIAS" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$ANDROID_KEY_PASSWORD" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Tagged releases are not signed. Missing secrets:$missing"
+            exit 1
+          fi
+
       - name: Write keystore (release signing, CI)
         if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "## ANDROID_KEYSTORE secret not set — using debug signing" >> "$GITHUB_STEP_SUMMARY"
+            echo "No keystore secret; using debug signing." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
@@ -59,21 +77,23 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
-            echo "## Signing secrets not set — skipping key.properties" >> "$GITHUB_STEP_SUMMARY"
+            echo "No signing passwords; using debug signing." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          cat > android/key.properties <<EOF
-          storeFile=${{ runner.temp }}/release.jks
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          keyPassword=$ANDROID_KEY_PASSWORD
-          EOF
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "${{ runner.temp }}/release.jks" \
+            "$ANDROID_KEYSTORE_PASSWORD" \
+            "$ANDROID_KEY_ALIAS" \
+            "$ANDROID_KEY_PASSWORD" > android/key.properties
 
       - name: Flutter pub get
         run: flutter pub get
 
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
+
+      - name: Tests
+        run: flutter test
 
       - name: Build release APK (arm64-v8a)
         run: flutter build apk --release --split-per-abi --target-platform android-arm64
