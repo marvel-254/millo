@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'package:millo_app/screens/millo_shell.dart';
+import 'package:millo_app/state/app_settings.dart';
+import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 import 'package:millo_app/widgets/ambient_background.dart';
 import 'package:millo_app/widgets/glass_card.dart';
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({
+    super.key,
+    required this.settings,
+    required this.threads,
+  });
+
+  final AppSettings settings;
+  final ThreadStore threads;
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +41,7 @@ class WelcomeScreen extends StatelessWidget {
                             Image.asset('assets/logos/millo.png', height: 38, width: 38),
                             const Spacer(),
                             TextButton(
-                              // TODO: wire to the sign-in flow once it exists.
-                              onPressed: () {},
+                              onPressed: () => _openInbox(context),
                               child: Text('Skip', style: theme.textTheme.labelMedium),
                             ),
                           ],
@@ -53,8 +62,7 @@ class WelcomeScreen extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
-                            // TODO: navigate to the AI brief screen.
-                            onPressed: () {},
+                            onPressed: () => _openInbox(context),
                             icon: const Icon(PhRegular.arrowRight, size: 18),
                             label: const Text('Next'),
                             style: FilledButton.styleFrom(
@@ -74,6 +82,14 @@ class WelcomeScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _openInbox(BuildContext context) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => MilloShell(settings: settings, threads: threads),
       ),
     );
   }
@@ -117,7 +133,7 @@ class HeroVisual extends StatelessWidget {
             const SizedBox(height: 14),
             _ThreadRow(
               name: 'Sam Rivera',
-              subject: 'Lease renewal — Suite 4B',
+              subject: 'Lease renewal: Suite 4B',
               preview: 'Hey Maya, can you sign the updated PDF before Friday?',
               time: '10:42',
               unread: true,

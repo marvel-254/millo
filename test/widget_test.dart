@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:millo_app/main.dart';
 
 void main() {
   // Keep tests offline and fast: use the fallback font instead of fetching.
   GoogleFonts.config.allowRuntimeFetching = false;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
   testWidgets('Welcome screen renders the value prop and call to action',
       (WidgetTester tester) async {
@@ -33,5 +38,115 @@ void main() {
 
     expect(find.text('Your inbox, without the noise'), findsOneWidget);
     expect(find.byType(CustomScrollView), findsOneWidget);
+  });
+
+  Future<void> openInbox(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Next opens the inbox with threads', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await openInbox(tester);
+
+    expect(find.text('2 unread'), findsOneWidget);
+    expect(find.text('Sam Rivera'), findsOneWidget);
+    expect(find.text('Hannah Brooks'), findsOneWidget);
+  });
+
+  testWidgets('replying to a thread appends the message and returns to the inbox',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await openInbox(tester);
+
+    await tester.tap(find.text('Sam Rivera'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reply to Sam Rivera'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Reply to Sam Rivera'),
+      'I will confirm the parking space today.',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+
+    expect(find.text('I will confirm the parking space today.'), findsOneWidget);
+    expect(find.text('Reply sent'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('I will confirm the parking space today.'), findsOneWidget);
+  });
+
+  testWidgets('saving a draft shows it in Drafts', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await openInbox(tester);
+
+    await tester.tap(find.text('Sam Rivera'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Reply to Sam Rivera'),
+      'I will confirm the parking space today.',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save draft'));
+    await tester.pump();
+
+    expect(find.text('Draft saved'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nav-2')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sam Rivera'), findsOneWidget);
+    expect(find.text('Lease renewal: Suite 4B'), findsOneWidget);
+  });
+
+  testWidgets('settings theme switches to dark', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await openInbox(tester);
+
+    await tester.tap(find.byKey(const ValueKey('nav-3')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI provider'), findsOneWidget);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
   });
 }
