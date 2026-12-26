@@ -1,5 +1,8 @@
 name: Android Build & Release
 
+# Signing: release APKs are signed with the ANDROID_KEYSTORE repository secrets.
+# The keystore is written only to the runner temp dir and is never committed.
+
 on:
   push:
     branches: [main]
@@ -97,6 +100,21 @@ jobs:
 
       - name: Build release APK (arm64-v8a)
         run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Verify APK signature
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APKSIGNER="$(command -v apksigner || true)"
+          if [ -z "$APKSIGNER" ]; then
+            APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -1)"
+          fi
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found"
+            exit 1
+          fi
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          "$APKSIGNER" verify --print-certs "$APK"
+          echo "APK signature verified." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
