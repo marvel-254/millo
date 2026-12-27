@@ -12,7 +12,7 @@ Releases) with a **GitHub Pages landing page**.
 
 ## Download
 
-Current build: [v0.1.3](https://github.com/marvel-254/millo/releases/tag/v0.1.1) or [latest releases](https://github.com/marvel-254/millo/releases/latest) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
+Current build: [v0.1.4](https://github.com/marvel-254/millo/releases/tag/v0.1.4) or [latest releases](https://github.com/marvel-254/millo/releases/latest) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
 
 - Android, arm64 APK.
 - Install: allow unknown apps, then open the APK.
@@ -57,15 +57,17 @@ The prototype covers **6 flows / 12 screens**, each with a Light and Dark varian
 | Flow | Screens |
 | :--- | :--- |
 | Onboarding | Welcome (3D hero + value prop), AI Brief (3D visual + value prop) |
-| Login | Google SSO, passkey / biometric, email + password with show/hide |
+| Login | Email + password with show/hide, passkey entry point |
 | Inbox | Search, unread filter, thread list, collapsible floating nav |
 | AI Assistant | Millo chat sheet, thread summaries, quick-reply composer |
 | Settings | Theme (Light / Dark / System), BYOK AI provider keys, SMTP config |
 | Compose | Drafting and replying within threads |
 
-Built and shipped in v0.1.3: welcome, AI brief, login, inbox, thread detail,
-assistant, settings, and drafts. The login screen is the prototype entry:
-Google, passkey, and email all open the shell; there is no auth backend yet.
+Built and shipped in v0.1.4: welcome, AI brief, login, inbox, thread detail,
+assistant, settings, and drafts. Email/password sign-in mints a one-hour HS256
+JWT and stores it locally through `AuthService`. Google is removed. Passkey is
+kept as a visible entry point but is not wired yet. There is no auth backend
+yet; `AuthService.signIn` is the seam for a real token issuer.
 
 ## Project structure
 
@@ -75,6 +77,7 @@ lib/
   screens/               # welcome, AI brief, login, shell, inbox, thread detail,
                          # assistant, drafts, settings
   state/                 # app settings and thread store
+  services/              # JWT auth (`auth_service.dart`)
   models/                # thread, message, draft
   data/                  # mock seed data
   theme/                 # Warm Glass tokens and vendored Phosphor icons
@@ -93,7 +96,7 @@ The HTML/Tailwind prototype that this app is ported from lives in
 | :--- | :--- | :--- |
 | App source | `lib/` | In progress |
 | CI / CD (build + release APK) | `.github/workflows/` | See handoff |
-| Distributable APK | GitHub Releases | v0.1.3 (arm64-v8a) |
+| Distributable APK | GitHub Releases | v0.1.4 (arm64-v8a) |
 | Landing page | GitHub Pages (`/docs`) | Live at marvel-254.github.io/millo |
 
 ## Local development

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:millo_app/screens/millo_shell.dart';
 import 'package:millo_app/screens/onboarding_ai_brief_screen.dart';
+import 'package:millo_app/services/auth_service.dart';
 import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
@@ -13,10 +14,12 @@ class WelcomeScreen extends StatelessWidget {
     super.key,
     required this.settings,
     required this.threads,
+    required this.auth,
   });
 
   final AppSettings settings;
   final ThreadStore threads;
+  final AuthService auth;
 
   @override
   Widget build(BuildContext context) {
@@ -32,25 +35,38 @@ class WelcomeScreen extends StatelessWidget {
                 hasScrollBody: false,
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 20,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Image.asset('assets/logos/millo.png', height: 38, width: 38),
+                            Image.asset(
+                              'assets/logos/millo.png',
+                              height: 38,
+                              width: 38,
+                            ),
                             const Spacer(),
                             TextButton(
                               onPressed: () => _openShell(context),
-                              child: Text('Skip', style: theme.textTheme.labelMedium),
+                              child: Text(
+                                'Skip',
+                                style: theme.textTheme.labelMedium,
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 64),
                         const Center(child: HeroVisual()),
                         const SizedBox(height: 64),
-                        Text('Your inbox, without the noise', style: theme.textTheme.displayLarge),
+                        Text(
+                          'Your inbox, without the noise',
+                          style: theme.textTheme.displayLarge,
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           'Important messages from real people rise to the top. '
@@ -93,6 +109,7 @@ class WelcomeScreen extends StatelessWidget {
         builder: (_) => OnboardingAIBriefScreen(
           settings: settings,
           threads: threads,
+          auth: auth,
         ),
       ),
     );
@@ -130,14 +147,19 @@ class HeroVisual extends StatelessWidget {
                 Text('Inbox', style: theme.textTheme.titleMedium),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     '4 unread',
-                    style: theme.textTheme.labelMedium?.copyWith(color: colors.primary),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.primary,
+                    ),
                   ),
                 ),
               ],
@@ -209,7 +231,9 @@ class _ThreadRow extends StatelessWidget {
             child: Center(
               child: Text(
                 name.substring(0, 1).toUpperCase(),
-                style: theme.textTheme.labelMedium?.copyWith(color: colors.primary),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.primary,
+                ),
               ),
             ),
           ),

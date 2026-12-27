@@ -1,9 +1,11 @@
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:millo_app/main.dart';
+import 'package:millo_app/services/auth_service.dart';
 
 void main() {
   // Keep tests offline and fast: use the fallback font instead of fetching.
@@ -29,8 +31,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Welcome screen renders the value prop and call to action',
-      (WidgetTester tester) async {
+  testWidgets('Welcome screen renders the value prop and call to action', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -43,8 +46,9 @@ void main() {
     expect(find.text('Sam Rivera'), findsOneWidget);
   });
 
-  testWidgets('Next opens the AI brief and Get started opens sign in',
-      (WidgetTester tester) async {
+  testWidgets('Next opens the AI brief and Get started opens sign in', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -75,13 +79,17 @@ void main() {
 
     await goToSignIn(tester);
 
-    await tester.ensureVisible(find.byKey(const ValueKey<String>('email_field')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('email_field')),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey<String>('email_field')),
       'maya@millo.app',
     );
-    await tester.ensureVisible(find.byKey(const ValueKey<String>('password_field')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('password_field')),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey<String>('password_field')),
@@ -91,9 +99,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sam Rivera'), findsOneWidget);
+
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(AuthService.tokenKey);
+    expect(token, isNotNull);
+    final payload = JWT
+        .verify(token!, SecretKey(AuthService.defaultSecret))
+        .payload;
+    expect(payload['email'], 'maya@millo.app');
   });
 
-  testWidgets('password visibility can be toggled', (WidgetTester tester) async {
+  testWidgets('sign in offers passkey instead of Google', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -102,7 +120,25 @@ void main() {
     await tester.pumpAndSettle();
 
     await goToSignIn(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey<String>('password_field')));
+
+    expect(find.text('Passkey'), findsOneWidget);
+    expect(find.text('Google'), findsNothing);
+  });
+
+  testWidgets('password visibility can be toggled', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await goToSignIn(tester);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('password_field')),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey<String>('password_field')),
@@ -111,13 +147,15 @@ void main() {
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
 
-    final field =
-        tester.widget<TextField>(find.byKey(const ValueKey<String>('password_field')));
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey<String>('password_field')),
+    );
     expect(field.obscureText, isFalse);
   });
 
-  testWidgets('Welcome screen fits a small phone without overflow',
-      (WidgetTester tester) async {
+  testWidgets('Welcome screen fits a small phone without overflow', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -144,38 +182,46 @@ void main() {
     expect(find.text('Hannah Brooks'), findsOneWidget);
   });
 
-  testWidgets('replying to a thread appends the message and returns to the inbox',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'replying to a thread appends the message and returns to the inbox',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const MilloApp());
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(const MilloApp());
+      await tester.pumpAndSettle();
 
-    await openInbox(tester);
+      await openInbox(tester);
 
-    await tester.tap(find.text('Sam Rivera'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Sam Rivera'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Reply to Sam Rivera'), findsOneWidget);
+      expect(find.text('Reply to Sam Rivera'), findsOneWidget);
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Reply to Sam Rivera'),
-      'I will confirm the parking space today.',
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Send'));
-    await tester.pump();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Reply to Sam Rivera'),
+        'I will confirm the parking space today.',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send'));
+      await tester.pump();
 
-    expect(find.text('I will confirm the parking space today.'), findsOneWidget);
-    expect(find.text('Reply sent'), findsOneWidget);
+      expect(
+        find.text('I will confirm the parking space today.'),
+        findsOneWidget,
+      );
+      expect(find.text('Reply sent'), findsOneWidget);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-    expect(find.text('I will confirm the parking space today.'), findsOneWidget);
-  });
+      expect(
+        find.text('I will confirm the parking space today.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('saving a draft shows it in Drafts', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);

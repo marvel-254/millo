@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/screens/millo_shell.dart';
+import 'package:millo_app/services/auth_service.dart';
 import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
@@ -11,18 +12,24 @@ import 'package:millo_app/widgets/glass_card.dart';
 ///
 /// Source: `stitch_threadmymail_ai_client/sign_in/`.
 ///
-/// This is the prototype flow: Google, passkey and email all enter the app.
-/// There is no auth backend wired yet, so the social/passkey paths and the
-/// email form open the same shell rather than authenticating a real account.
+/// Sign-in with a simple HS256 JWT session.
+///
+/// Email and password are checked for shape, [AuthService] mints a one-hour
+/// JWT, and the token is stored on device. Google has been removed. Passkey is
+/// kept as a visible entry point but is not wired yet. In production,
+/// [AuthService.signIn] should call your auth endpoint instead of minting the
+/// token locally.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.settings,
     required this.threads,
+    required this.auth,
   });
 
   final AppSettings settings;
   final ThreadStore threads;
+  final AuthService auth;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -32,6 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _passwordVisible = false;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -43,24 +51,44 @@ class _LoginScreenState extends State<LoginScreen> {
   void _enterApp() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => MilloShell(
-          settings: widget.settings,
-          threads: widget.threads,
-        ),
+        builder: (_) =>
+            MilloShell(settings: widget.settings, threads: widget.threads),
       ),
     );
   }
 
-  void _submit() {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _passkey() async {
+    _showMessage('Passkey sign-in is not wired yet.');
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your email and password.')),
-      );
+      _showMessage('Enter your email and password.');
       return;
     }
-    _enterApp();
+
+    setState(() => _submitting = true);
+    try {
+      await widget.auth.signIn(email: email, password: password);
+      if (!mounted) return;
+      _enterApp();
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(
+        error is ArgumentError ? error.message : 'Sign in failed. Try again.',
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   void _createWorkspace() {
@@ -111,9 +139,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       'Sign in to pick up where you left off.',
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                        color: colors.onSurface.withValues(alpha: 0.72),
-                                      ),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: colors.onSurface.withValues(
+                                              alpha: 0.72,
+                                            ),
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -132,17 +163,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   children: [
                                     Expanded(
                                       child: _AuthButton(
-                                        icon: PhRegular.googleLogo,
-                                        label: 'Google',
-                                        onTap: _enterApp,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: _AuthButton(
                                         icon: PhRegular.fingerprint,
                                         label: 'Passkey',
-                                        onTap: _enterApp,
+                                        onTap: _passkey,
                                       ),
                                     ),
                                   ],
@@ -164,9 +187,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                       child: Text(
                                         'or sign in with email',
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: colors.onSurface.withValues(alpha: 0.72),
-                                        ),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: colors.onSurface
+                                                  .withValues(alpha: 0.72),
+                                            ),
                                       ),
                                     ),
                                     Expanded(
@@ -187,7 +212,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   keyboardType: TextInputType.emailAddress,
                                   textInputAction: TextInputAction.next,
                                   hint: 'you@company.com',
-                                  fieldKey: const ValueKey<String>('email_field'),
+                                  fieldKey: const ValueKey<String>(
+                                    'email_field',
+                                  ),
                                 ),
                                 const SizedBox(height: 16),
                                 _AuthField(
@@ -196,7 +223,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   controller: _password,
                                   obscureText: !_passwordVisible,
                                   hint: 'Enter password',
-                                  fieldKey: const ValueKey<String>('password_field'),
+                                  fieldKey: const ValueKey<String>(
+                                    'password_field',
+                                  ),
                                   suffix: IconButton(
                                     tooltip: _passwordVisible
                                         ? 'Hide password'
@@ -208,33 +237,44 @@ class _LoginScreenState extends State<LoginScreen> {
                                       color: colors.onSurfaceVariant,
                                     ),
                                     onPressed: () {
-                                      setState(() => _passwordVisible =
-                                          !_passwordVisible);
+                                      setState(
+                                        () => _passwordVisible =
+                                            !_passwordVisible,
+                                      );
                                     },
                                   ),
                                   labelAction: TextButton(
                                     onPressed: () {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Password reset is not wired in this build.',
-                                          ),
-                                        ),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Password reset is not wired in this build.',
+                                              ),
+                                            ),
+                                          );
                                     },
                                     child: const Text('Forgot password?'),
                                   ),
                                 ),
                                 const SizedBox(height: 24),
                                 FilledButton(
-                                  onPressed: _submit,
+                                  onPressed: _submitting ? null : _submit,
                                   style: FilledButton.styleFrom(
                                     minimumSize: const Size.fromHeight(52),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  child: const Text('Sign in'),
+                                  child: _submitting
+                                      ? const SizedBox(
+                                          height: 22,
+                                          width: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Text('Sign in'),
                                 ),
                               ],
                             ),
@@ -247,7 +287,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               Text(
                                 'New to Millo? ',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colors.onSurface.withValues(alpha: 0.72),
+                                  color: colors.onSurface.withValues(
+                                    alpha: 0.72,
+                                  ),
                                 ),
                               ),
                               TextButton(
@@ -258,7 +300,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     horizontal: 4,
                                     vertical: 4,
                                   ),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 child: Text(
                                   'Create workspace',

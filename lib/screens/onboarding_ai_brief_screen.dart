@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:millo_app/screens/login_screen.dart';
 import 'package:millo_app/screens/millo_shell.dart';
+import 'package:millo_app/services/auth_service.dart';
 import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/widgets/ambient_background.dart';
@@ -15,13 +16,16 @@ class OnboardingAIBriefScreen extends StatefulWidget {
     super.key,
     required this.settings,
     required this.threads,
+    required this.auth,
   });
 
   final AppSettings settings;
   final ThreadStore threads;
+  final AuthService auth;
 
   @override
-  State<OnboardingAIBriefScreen> createState() => _OnboardingAIBriefScreenState();
+  State<OnboardingAIBriefScreen> createState() =>
+      _OnboardingAIBriefScreenState();
 }
 
 class _OnboardingAIBriefScreenState extends State<OnboardingAIBriefScreen>
@@ -67,6 +71,7 @@ class _OnboardingAIBriefScreenState extends State<OnboardingAIBriefScreen>
         builder: (_) => LoginScreen(
           settings: widget.settings,
           threads: widget.threads,
+          auth: widget.auth,
         ),
       ),
     );
@@ -75,10 +80,8 @@ class _OnboardingAIBriefScreenState extends State<OnboardingAIBriefScreen>
   void _openShell() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => MilloShell(
-          settings: widget.settings,
-          threads: widget.threads,
-        ),
+        builder: (_) =>
+            MilloShell(settings: widget.settings, threads: widget.threads),
       ),
     );
   }
