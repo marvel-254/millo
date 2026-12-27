@@ -12,7 +12,7 @@ Releases) with a **GitHub Pages landing page**.
 
 ## Download
 
-Current build: [v0.1.1](https://github.com/marvel-254/millo/releases/tag/v0.1.1) or [latest releases](https://github.com/marvel-254/millo/releases/latest) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
+Current build: [v0.1.3](https://github.com/marvel-254/millo/releases/tag/v0.1.1) or [latest releases](https://github.com/marvel-254/millo/releases/latest) on GitHub Releases. The landing page is [marvel-254.github.io/millo](https://marvel-254.github.io/millo/).
 
 - Android, arm64 APK.
 - Install: allow unknown apps, then open the APK.
@@ -93,7 +93,7 @@ The HTML/Tailwind prototype that this app is ported from lives in
 | :--- | :--- | :--- |
 | App source | `lib/` | In progress |
 | CI / CD (build + release APK) | `.github/workflows/` | See handoff |
-| Distributable APK | GitHub Releases | v0.1.0 (arm64-v8a) |
+| Distributable APK | GitHub Releases | v0.1.3 (arm64-v8a) |
 | Landing page | GitHub Pages (`/docs`) | Live at marvel-254.github.io/millo |
 
 ## Local development
