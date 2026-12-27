@@ -26,12 +26,16 @@ Last updated: 2026-12-26
 
 ---
 
-## 2. Current state (verified 2026-12-26)
+## 2. Current state (verified 2026-12-27)
 
 - Repo `marvel-254/millo` is **public**, `main` clean and in sync with origin.
-- **v0.1.0 released**: `app-arm64-v8a-release.apk`, signed with the release key,
-  app label `Millo`, launcher icon from the brand logo. The release was re-cut
-  after fixing the label and icon.
+- **v0.1.3 released**: `app-arm64-v8a-release.apk`, signed with the release key,
+  app label `Millo`, launcher icon from the brand logo.
+- **Onboarding flow**: Welcome -> AI Brief -> Login -> app shell. The AI Brief
+  screen carries the 3D render (`assets/images/ai_brief_3d.png`) with Back and
+  Get started. Login has Google, Passkey, and email with show/hide and a
+  Forgot password snackbar. Google, Passkey, and email all open the shell:
+  this is the prototype entry, no auth backend is wired.
 - **Landing page live**: https://marvel-254.github.io/millo/ (GitHub Pages,
   `/docs` on `main`). Hero, this build, coming next, install steps, footer.
 - `lib/main.dart` mounts the Warm Glass theme and the welcome screen. Theme
@@ -39,12 +43,15 @@ Last updated: 2026-12-26
 - Phosphor icons and fonts are vendored in `assets/fonts` with a small
   `lib/theme/phosphor.dart` registry: `phosphor_flutter 2.1.0` does not compile
   against Flutter 3.47 because it extends `IconData`, which is final.
-- `test/widget_test.dart` has two passing tests (phone and small-phone layout).
+- `test/widget_test.dart` has 11 passing widget tests, including the onboarding
+  flow, email sign-in, and password visibility. `test/ai_service_test.dart`
+  has 3 passing tests. Total 14.
 - Landing page is static HTML/CSS: hero, build scope, coming next, install steps.
   The download button points at `releases/latest`.
 - Prototype source and both design `.md` files are local-only and gitignored.
   The authoritative spec is
-  `stitch_threadmymail_ai_client/millo_flutter_design_spec.md`.
+  `stitch_threadmymail_ai_client/millo_flutter_design_spec.md`. The AI Brief
+  3D render is copied into `assets/images/` and ships in the app.
 
 ---
 
@@ -151,13 +158,11 @@ locally for fast feedback.
 
 ## 7. Next steps (recommended order)
 
-1. **Navigation shell:** routing plus the dock that collapses to a pill on
-   scroll. Bundle Plus Jakarta Sans, Rubik, and Geist Mono as assets rather
-   than runtime `google_fonts` fetches.
-2. **Screens** in prototype order with mock data: AI brief, sign in,
-   inbox, thread detail/reply, assistant sheet, settings. Replace the counter
-   test with real smoke tests as screens land.
-3. **Landing page:** live now. Add a `latest.json` for in-app update prompts and
-   a short changelog if the release page is not enough.
-4. **Verify:** install v0.1.0 on a device, confirm the icon/label, then build
-   the next release with a bumped version and a green CI run.
+1. **Verify on device**: install v0.1.3, run Welcome -> AI Brief -> Login ->
+   inbox, and check light/dark plus the 360x640 layout.
+2. **Real auth**: wire Google, passkey, and email to a backend, or keep the
+   prototype entry and label it clearly. The current build opens the shell
+   without authenticating.
+3. **Real email**: IMAP/SMTP with user credentials, attachments, and search.
+4. **Landing**: add a `latest.json` for in-app update prompts if the release
+   page is not enough.

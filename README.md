@@ -56,19 +56,24 @@ The prototype covers **6 flows / 12 screens**, each with a Light and Dark varian
 
 | Flow | Screens |
 | :--- | :--- |
-| Onboarding | Welcome (3D hero + value prop), AI Brief preview |
-| Login | Google SSO, passkey / biometric, email + password |
+| Onboarding | Welcome (3D hero + value prop), AI Brief (3D visual + value prop) |
+| Login | Google SSO, passkey / biometric, email + password with show/hide |
 | Inbox | Search, unread filter, thread list, collapsible floating nav |
 | AI Assistant | Millo chat sheet, thread summaries, quick-reply composer |
 | Settings | Theme (Light / Dark / System), BYOK AI provider keys, SMTP config |
 | Compose | Drafting and replying within threads |
+
+Built and shipped in v0.1.3: welcome, AI brief, login, inbox, thread detail,
+assistant, settings, and drafts. The login screen is the prototype entry:
+Google, passkey, and email all open the shell; there is no auth backend yet.
 
 ## Project structure
 
 ```
 lib/
   main.dart              # App entry point
-  screens/               # welcome, shell, inbox, thread detail, assistant, drafts, settings
+  screens/               # welcome, AI brief, login, shell, inbox, thread detail,
+                         # assistant, drafts, settings
   state/                 # app settings and thread store
   models/                # thread, message, draft
   data/                  # mock seed data
@@ -76,6 +81,7 @@ lib/
   widgets/               # glass card, ambient background
 assets/
   logos/                 # Millo brand mark
+  images/                # onboarding 3D brief render
 ```
 
 The HTML/Tailwind prototype that this app is ported from lives in

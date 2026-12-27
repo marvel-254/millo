@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/screens/millo_shell.dart';
+import 'package:millo_app/screens/onboarding_ai_brief_screen.dart';
 import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
@@ -41,7 +42,7 @@ class WelcomeScreen extends StatelessWidget {
                             Image.asset('assets/logos/millo.png', height: 38, width: 38),
                             const Spacer(),
                             TextButton(
-                              onPressed: () => _openInbox(context),
+                              onPressed: () => _openShell(context),
                               child: Text('Skip', style: theme.textTheme.labelMedium),
                             ),
                           ],
@@ -62,7 +63,7 @@ class WelcomeScreen extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
-                            onPressed: () => _openInbox(context),
+                            onPressed: () => _openBrief(context),
                             icon: const Icon(PhRegular.arrowRight, size: 18),
                             label: const Text('Next'),
                             style: FilledButton.styleFrom(
@@ -86,7 +87,18 @@ class WelcomeScreen extends StatelessWidget {
     );
   }
 
-  void _openInbox(BuildContext context) {
+  void _openBrief(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OnboardingAIBriefScreen(
+          settings: settings,
+          threads: threads,
+        ),
+      ),
+    );
+  }
+
+  void _openShell(BuildContext context) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => MilloShell(settings: settings, threads: threads),

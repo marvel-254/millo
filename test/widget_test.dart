@@ -13,6 +13,22 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  Future<void> openInbox(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> goToSignIn(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('Welcome screen renders the value prop and call to action',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -27,6 +43,79 @@ void main() {
     expect(find.text('Sam Rivera'), findsOneWidget);
   });
 
+  testWidgets('Next opens the AI brief and Get started opens sign in',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Meet Millo, right in your inbox'), findsOneWidget);
+
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('email sign in opens the inbox', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await goToSignIn(tester);
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('email_field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('email_field')),
+      'maya@millo.app',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('password_field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('password_field')),
+      'password',
+    );
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sam Rivera'), findsOneWidget);
+  });
+
+  testWidgets('password visibility can be toggled', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MilloApp());
+    await tester.pumpAndSettle();
+
+    await goToSignIn(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('password_field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('password_field')),
+      'secret',
+    );
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+
+    final field =
+        tester.widget<TextField>(find.byKey(const ValueKey<String>('password_field')));
+    expect(field.obscureText, isFalse);
+  });
+
   testWidgets('Welcome screen fits a small phone without overflow',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 640);
@@ -39,13 +128,6 @@ void main() {
     expect(find.text('Your inbox, without the noise'), findsOneWidget);
     expect(find.byType(CustomScrollView), findsOneWidget);
   });
-
-  Future<void> openInbox(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('Next'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-  }
 
   testWidgets('Next opens the inbox with threads', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
