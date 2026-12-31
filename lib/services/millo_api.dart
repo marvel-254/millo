@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/ai_insight.dart';
 import '../models/mailbox.dart';
 import '../models/thread.dart';
 
@@ -39,6 +40,18 @@ abstract class MilloApi {
   Future<void> markThreadRead(int threadId);
 
   Future<Message> replyThread(int threadId, String body);
+
+  Future<ThreadInsight> analyzeThread(int threadId);
+
+  Future<String> draftReply(int threadId, {String instructions = ''});
+
+  Future<String> chat(String message);
+
+  Future<EmailDraft> composeEmail({
+    required String instructions,
+    String recipient = '',
+    String subject = '',
+  });
 }
 
 class HttpMilloApi implements MilloApi {
@@ -163,6 +176,59 @@ class HttpMilloApi implements MilloApi {
       body: {'body': body},
     );
     return _messageFromJson(Map<String, dynamic>.from(data));
+  }
+
+  @override
+  Future<ThreadInsight> analyzeThread(int threadId) async {
+    final data = await _request(
+      'POST',
+      '/api/ai/analyze-thread',
+      body: {'thread_id': threadId},
+    );
+    return ThreadInsight.fromBackendJson(
+      Map<String, dynamic>.from(data as Map),
+    );
+  }
+
+  @override
+  Future<String> draftReply(int threadId, {String instructions = ''}) async {
+    final data = await _request(
+      'POST',
+      '/api/ai/reply',
+      body: {'thread_id': threadId, 'instructions': instructions},
+    );
+    return data['body'] as String;
+  }
+
+  @override
+  Future<String> chat(String message) async {
+    final data = await _request(
+      'POST',
+      '/api/ai/chat',
+      body: {'message': message},
+    );
+    return data['reply'] as String;
+  }
+
+  @override
+  Future<EmailDraft> composeEmail({
+    required String instructions,
+    String recipient = '',
+    String subject = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/ai/compose',
+      body: {
+        'instructions': instructions,
+        'recipient': recipient,
+        'subject': subject,
+      },
+    );
+    return EmailDraft(
+      subject: data['subject'] as String? ?? '',
+      body: data['body'] as String? ?? '',
+    );
   }
 
   void _applySession(Map<String, dynamic> data) {

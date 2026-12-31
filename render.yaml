@@ -31,3 +31,21 @@ services:
         sync: false
       - key: MAIL_ENCRYPTION_KEY
         sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1/chat/completions
+      - key: AI_EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: AI_EMBEDDING_BASE_URL
+        value: https://api.openai.com/v1
+      - key: COMPOSIO_API_KEY
+        sync: false
+      - key: COMPOSIO_USER_ID
+        sync: false
+      - key: COMPOSIO_GMAIL_ACCOUNT_ID
+        sync: false
+      - key: COMPOSIO_GOOGLEDRIVE_ACCOUNT_ID
+        sync: false

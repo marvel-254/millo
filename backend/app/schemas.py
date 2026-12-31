@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -88,3 +89,82 @@ class ThreadDetail(ThreadOut):
 
 class ReplyIn(BaseModel):
     body: str = Field(..., min_length=1, max_length=50000)
+
+
+class InsightOut(BaseModel):
+    thread_id: int
+    subject: str
+    from_name: str | None
+    summary: str
+    priority: str
+    action_items: list[str]
+    key_points: list[str]
+    meeting: dict[str, Any] | None = None
+    spam: bool
+    spam_reason: str
+
+
+class AnalyzeInboxIn(BaseModel):
+    limit: int = Field(default=20, ge=1, le=50)
+
+
+class ThreadIdIn(BaseModel):
+    thread_id: int
+
+
+class DraftReplyIn(BaseModel):
+    thread_id: int
+    instructions: str = Field(default="", max_length=2000)
+
+
+class ChatIn(BaseModel):
+    message: str = Field(..., min_length=1, max_length=20000)
+
+
+class ComposeIn(BaseModel):
+    instructions: str = Field(..., min_length=1, max_length=20000)
+    recipient: str = Field(default="", max_length=254)
+    subject: str = Field(default="", max_length=500)
+
+
+class SearchIn(BaseModel):
+    query: str = Field(..., min_length=1, max_length=2000)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class AgentIn(BaseModel):
+    prompt: str = Field(..., min_length=1, max_length=20000)
+    thread_id: int | None = None
+    confirm: bool = False
+
+
+class AgentPreviewOut(BaseModel):
+    tool: str
+    arguments: dict[str, Any]
+    message: str
+
+
+class AgentExecuteOut(BaseModel):
+    status: str
+    tool: str
+    message: str
+    data: dict[str, Any] | None = None
+
+
+class MemoryIn(BaseModel):
+    key: str = Field(..., min_length=1, max_length=100)
+    value: str = Field(default="", max_length=20000)
+
+
+class MemoryOut(BaseModel):
+    key: str
+    value: str
+    updated_at: datetime
+
+
+class AiStatusOut(BaseModel):
+    ai_configured: bool
+    ai_model: str
+    composio_configured: bool
+    composio_accounts: int
+    tools: list[str]

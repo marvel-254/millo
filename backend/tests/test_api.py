@@ -22,6 +22,7 @@ from app.main import app  # noqa: E402
 import app.main as app_module  # noqa: E402
 from app.db import Base, get_db  # noqa: E402
 from app.mail.parse import FetchedMessage  # noqa: E402
+from app.models import AgentAction, Message, Thread  # noqa: E402
 import app.services.mail_sync as mail_sync  # noqa: E402
 
 
@@ -343,3 +344,169 @@ def test_smtp_reply_builds_headers(monkeypatch):
     assert message["References"] == "<original@example.com>"
     assert message["Message-ID"] == message_id
     assert "Reply body" in message.get_content()
+
+
+def seed_thread(headers: dict[str, str], subject: str, body: str) -> int:
+    mailbox = connect_mailbox(headers)
+    db = TestingSession()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    thread = Thread(
+        mailbox_id=mailbox["id"],
+        key=f"<{uuid.uuid4()}@example.com>",
+        subject=subject,
+        from_name="Sam",
+        from_email="sam@example.com",
+        snippet=body[:120],
+        last_message_at=now,
+        is_read=False,
+    )
+    db.add(thread)
+    db.flush()
+    db.add(
+        Message(
+            thread_id=thread.id,
+            mailbox_id=mailbox["id"],
+            dedupe_key=f"<{uuid.uuid4()}@example.com>",
+            body_text=body,
+            from_name="Sam",
+            from_email="sam@example.com",
+            sent_at=now,
+            is_me=False,
+        )
+    )
+    db.commit()
+    thread_id = thread.id
+    db.close()
+    return thread_id
+
+
+def test_ai_status_and_analyze_thread(monkeypatch):
+    monkeypatch.setattr(app_module, "test_mailbox", lambda db, mailbox: None)
+    headers = auth_headers()
+    thread_id = seed_thread(headers, "Project kickoff", "Can we meet on Friday at 10?")
+    monkeypatch.setattr(app_module, "AI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        app_module,
+        "list_connected_accounts",
+        lambda: [{"id": "ca_1", "toolkit": {"slug": "gmail"}}],
+    )
+    monkeypatch.setattr(
+        app_module,
+        "complete_json",
+        lambda messages: {
+            "summary": "A meeting is proposed for Friday.",
+            "priority": "high",
+            "actionItems": ["Confirm the meeting"],
+            "keyPoints": ["Friday at 10"],
+            "meeting": {"title": "Project kickoff", "when": "Friday 10:00", "attendees": ["Sam"], "notes": ""},
+            "spam": False,
+            "spamReason": "",
+        },
+    )
+
+    status = client.get("/api/ai/status", headers=headers)
+    assert status.status_code == 200
+    assert status.json()["ai_configured"] is True
+    assert status.json()["composio_accounts"] == 1
+
+    response = client.post(
+        "/api/ai/analyze-thread", json={"thread_id": thread_id}, headers=headers
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["thread_id"] == thread_id
+    assert body["priority"] == "high"
+    assert body["summary"] == "A meeting is proposed for Friday."
+
+
+def test_ai_reply_and_agent(monkeypatch):
+    monkeypatch.setattr(app_module, "test_mailbox", lambda db, mailbox: None)
+    headers = auth_headers()
+    thread_id = seed_thread(headers, "Hello", "Hi, are you available?")
+    monkeypatch.setattr(app_module, "AI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        app_module,
+        "complete",
+        lambda messages: "Thanks for reaching out.",
+    )
+    reply = client.post(
+        "/api/ai/reply",
+        json={"thread_id": thread_id, "instructions": "Be brief"},
+        headers=headers,
+    )
+    assert reply.status_code == 200
+    assert reply.json()["body"] == "Thanks for reaching out."
+
+    monkeypatch.setattr(
+        app_module,
+        "complete",
+        lambda messages: "Hello back",
+    )
+    chat = client.post(
+        "/api/ai/chat",
+        json={"message": "Hello"},
+        headers=headers,
+    )
+    assert chat.status_code == 200
+    assert chat.json()["reply"] == "Hello back"
+
+    monkeypatch.setattr(
+        app_module,
+        "complete_json",
+        lambda messages: {
+            "tool": "GMAIL_SEND_EMAIL",
+            "arguments": {
+                "recipient_email": "sam@example.com",
+                "subject": "Re: Hello",
+                "body": "Thanks for reaching out.",
+            },
+        },
+    )
+    monkeypatch.setattr(
+        app_module, "execute_tool", lambda tool, arguments: {"message": "sent"}
+    )
+
+    preview = client.post(
+        "/api/ai/agent",
+        json={"prompt": "Reply to Sam", "thread_id": thread_id, "confirm": False},
+        headers=headers,
+    )
+    assert preview.status_code == 200
+    assert preview.json()["tool"] == "GMAIL_SEND_EMAIL"
+
+    executed = client.post(
+        "/api/ai/agent",
+        json={"prompt": "Reply to Sam", "thread_id": thread_id, "confirm": True},
+        headers=headers,
+    )
+    assert executed.status_code == 200, executed.text
+    assert executed.json()["status"] == "executed"
+
+    db = TestingSession()
+    action = db.query(AgentAction).order_by(AgentAction.id.desc()).first()
+    db.close()
+    assert action is not None
+    assert action.tool_slug == "GMAIL_SEND_EMAIL"
+
+
+def test_memory_roundtrip(monkeypatch):
+    headers = auth_headers()
+    created = client.post(
+        "/api/ai/memory",
+        json={"key": "tone", "value": "Concise"},
+        headers=headers,
+    )
+    assert created.status_code == 200
+    assert created.json()["value"] == "Concise"
+
+    listed = client.get("/api/ai/memory", headers=headers)
+    assert listed.status_code == 200
+    assert any(row["key"] == "tone" and row["value"] == "Concise" for row in listed.json())
+
+    updated = client.post(
+        "/api/ai/memory",
+        json={"key": "tone", "value": "Warm and brief"},
+        headers=headers,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["value"] == "Warm and brief"

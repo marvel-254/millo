@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/models/thread.dart';
+import 'package:millo_app/services/ai_service.dart';
+import 'package:millo_app/services/millo_ai.dart';
 import 'package:millo_app/services/millo_api.dart';
+import 'package:millo_app/state/app_settings.dart';
 import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 
@@ -12,10 +15,12 @@ class ThreadDetailScreen extends StatefulWidget {
     super.key,
     required this.threadId,
     required this.store,
+    required this.settings,
   });
 
   final String threadId;
   final MailStore store;
+  final AppSettings settings;
 
   @override
   State<ThreadDetailScreen> createState() => _ThreadDetailScreenState();
@@ -26,7 +31,9 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
   Thread? _thread;
   bool _loading = true;
   bool _sending = false;
+  bool _aiBusy = false;
   String? _error;
+  late final MilloAi _ai = MilloAi(api: widget.store.api);
 
   @override
   void initState() {
@@ -123,6 +130,13 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleMedium,
             ),
+            actions: [
+              IconButton(
+                tooltip: 'AI insights',
+                onPressed: _aiBusy ? null : _showInsights,
+                icon: Icon(PhRegular.sparkle, size: 20),
+              ),
+            ],
           ),
           body: Column(
             children: [
@@ -173,6 +187,12 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Smart reply',
+                      onPressed: _aiBusy ? null : _smartReply,
+                      icon: Icon(PhRegular.sparkle, size: 20),
+                    ),
+                    const SizedBox(width: 4),
                     IconButton(
                       tooltip: 'Save draft',
                       onPressed: canSend ? _saveDraft : null,
@@ -225,6 +245,98 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     }
   }
 
+  Future<void> _smartReply() async {
+    final thread = _thread ?? widget.store.findThread(widget.threadId);
+    if (thread == null) return;
+    setState(() => _aiBusy = true);
+    try {
+      final body = await _ai.smartReply(
+        settings: widget.settings,
+        thread: thread,
+      );
+      if (!mounted) return;
+      _controller.text = body;
+      _showMessage('Draft ready. Review before sending.');
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(
+        error is AiException
+            ? error.message
+            : 'Millo could not write a reply.',
+      );
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
+    }
+  }
+
+  Future<void> _showInsights() async {
+    final thread = _thread ?? widget.store.findThread(widget.threadId);
+    if (thread == null) return;
+    setState(() => _aiBusy = true);
+    try {
+      final insight = await _ai.analyzeThread(
+        settings: widget.settings,
+        thread: thread,
+      );
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [
+              Text(
+                'AI insights',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              _InsightBlock(
+                title: 'Summary',
+                children: [insight.summary],
+              ),
+              if (insight.actionItems.isNotEmpty)
+                _InsightBlock(
+                  title: 'Actions',
+                  children: insight.actionItems,
+                ),
+              if (insight.keyPoints.isNotEmpty)
+                _InsightBlock(
+                  title: 'Key points',
+                  children: insight.keyPoints,
+                ),
+              if (insight.meeting != null && !insight.meeting!.isEmpty)
+                _InsightBlock(
+                  title: 'Meeting',
+                  children: [
+                    insight.meeting!.title,
+                    insight.meeting!.when,
+                    if (insight.meeting!.attendees.isNotEmpty)
+                      'Attendees: ${insight.meeting!.attendees.join(', ')}',
+                  ],
+                ),
+              if (insight.spam)
+                _InsightBlock(
+                  title: 'Spam check',
+                  children: [insight.spamReason],
+                ),
+            ],
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(
+        error is AiException
+            ? error.message
+            : 'Millo could not analyze this thread.',
+      );
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
+    }
+  }
+
   void _saveDraft() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
@@ -245,6 +357,40 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
       const SnackBar(
         content: Text('Draft saved'),
         duration: Duration(seconds: 2),
+      ),
+    );
+  }
+}
+
+class _InsightBlock extends StatelessWidget {
+  const _InsightBlock({required this.title, required this.children});
+
+  final String title;
+  final List<String> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final child in children)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(child, style: theme.textTheme.bodyMedium),
+            ),
+        ],
       ),
     );
   }
