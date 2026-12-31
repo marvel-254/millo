@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'package:millo_app/screens/connect_mailbox_screen.dart';
 import 'package:millo_app/state/app_settings.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 import 'package:millo_app/widgets/glass_card.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    required this.mailStore,
+  });
 
   final AppSettings settings;
+  final MailStore mailStore;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -15,15 +22,10 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _aiKey = TextEditingController();
-  late final TextEditingController _host = TextEditingController();
-  late final TextEditingController _port = TextEditingController();
-  late final TextEditingController _user = TextEditingController();
-  late final TextEditingController _password = TextEditingController();
   late final TextEditingController _baseUrl = TextEditingController();
   late final TextEditingController _model = TextEditingController();
 
   bool _showKey = false;
-  bool _showPassword = false;
 
   @override
   void initState() {
@@ -43,10 +45,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _initializeControllers() {
     _aiKey.text = widget.settings.aiApiKey;
-    _host.text = widget.settings.smtpHost;
-    _port.text = '${widget.settings.smtpPort}';
-    _user.text = widget.settings.smtpUser;
-    _password.text = widget.settings.smtpPassword;
     _baseUrl.text = widget.settings.aiBaseUrl;
     _model.text = widget.settings.aiModel;
   }
@@ -55,10 +53,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     widget.settings.removeListener(_onSettingsLoaded);
     _aiKey.dispose();
-    _host.dispose();
-    _port.dispose();
-    _user.dispose();
-    _password.dispose();
     _baseUrl.dispose();
     _model.dispose();
     super.dispose();
@@ -66,10 +60,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _save() {
     widget.settings.aiApiKey = _aiKey.text.trim();
-    widget.settings.smtpHost = _host.text.trim();
-    widget.settings.smtpPort = int.tryParse(_port.text) ?? 587;
-    widget.settings.smtpUser = _user.text.trim();
-    widget.settings.smtpPassword = _password.text;
     widget.settings.aiBaseUrl = _baseUrl.text.trim();
     widget.settings.aiModel = _model.text.trim();
     widget.settings.save();
@@ -101,6 +91,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Text('Settings', style: theme.textTheme.displayLarge),
               const SizedBox(height: 20),
+              _MailboxSection(store: widget.mailStore),
+              const SizedBox(height: 16),
               _Section(
                 icon: PhRegular.palette,
                 title: 'Appearance',
@@ -183,41 +175,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               _Section(
-                icon: PhRegular.hardDrives,
-                title: 'SMTP',
-                child: Column(
-                  children: [
-                    _TextField(
-                      controller: _host,
-                      hint: 'Server',
-                    ),
-                    const SizedBox(height: 10),
-                    _TextField(
-                      controller: _port,
-                      hint: 'Port',
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 10),
-                    _TextField(
-                      controller: _user,
-                      hint: 'Username',
-                    ),
-                    const SizedBox(height: 10),
-                    _TextField(
-                      controller: _password,
-                      hint: 'Password',
-                      obscure: _showPassword,
-                      onToggleSecret: () =>
-                          setState(() => _showPassword = !_showPassword),
-                    ),
-                  ],
-                ),
-              ),
-              _Section(
                 icon: null,
                 title: 'About',
                 child: Text(
-                  'Millo. Local-first. No account, no server.',
+                  'Millo. Accounts and mailbox sync with Millo server.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -282,40 +243,128 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _TextField extends StatelessWidget {
-  const _TextField({
-    required this.controller,
-    required this.hint,
-    this.obscure = false,
-    this.keyboardType,
-    this.onToggleSecret,
-  });
+class _MailboxSection extends StatelessWidget {
+  const _MailboxSection({required this.store});
 
-  final TextEditingController controller;
-  final String hint;
-  final bool obscure;
-  final TextInputType? keyboardType;
-  final VoidCallback? onToggleSecret;
+  final MailStore store;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      keyboardType: keyboardType,
-      decoration: InputDecoration(
-        hintText: hint,
-        suffixIcon: onToggleSecret == null
-            ? null
-            : IconButton(
-                tooltip: obscure ? 'Show password' : 'Hide password',
-                icon: Icon(obscure ? PhRegular.eye : PhRegular.eyeSlash),
-                onPressed: onToggleSecret,
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final mailbox = store.mailbox;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: GlassCard(
+        blur: 18,
+        cornerRadius: 24,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(PhRegular.hardDrives, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Text('Mailbox', style: theme.textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (store.loading && mailbox == null)
+              const Row(
+                children: [
+                  SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(child: Text('Connecting mailbox...')),
+                ],
+              )
+            else if (mailbox == null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No mailbox connected',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Connect an IMAP mailbox to read and send mail.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ConnectMailboxScreen(store: store),
+                        ),
+                      );
+                    },
+                    icon: const Icon(PhRegular.hardDrives, size: 18),
+                    label: const Text('Connect mailbox'),
+                  ),
+                ],
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    mailbox.imapUsername,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${mailbox.imapHost}:${mailbox.imapPort} · ${mailbox.folder}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _formatSync(mailbox.lastSyncedAt),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: store.loading ? null : store.syncNow,
+                    icon: const Icon(PhRegular.hardDrives, size: 18),
+                    label: Text(store.loading ? 'Syncing...' : 'Sync now'),
+                  ),
+                ],
               ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+            if (store.error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                store.error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.error,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
+  }
+
+  String _formatSync(DateTime? value) {
+    if (value == null) return 'Not synced yet';
+    final local = value.toLocal();
+    final now = DateTime.now();
+    final minutes = now.difference(local).inMinutes;
+    if (minutes < 1) return 'Just synced';
+    if (minutes < 60) return 'Last synced $minutes min ago';
+    if (minutes < 1440) return 'Last synced ${(minutes / 60).floor()} hr ago';
+    return 'Last synced ${local.toString().substring(0, 16)}';
   }
 }

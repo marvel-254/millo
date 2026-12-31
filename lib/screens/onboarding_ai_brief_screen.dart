@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/screens/login_screen.dart';
-import 'package:millo_app/screens/millo_shell.dart';
-import 'package:millo_app/services/auth_service.dart';
+import 'package:millo_app/services/millo_api.dart';
 import 'package:millo_app/state/app_settings.dart';
-import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/widgets/ambient_background.dart';
 import 'package:millo_app/widgets/glass_card.dart';
 
@@ -15,13 +13,13 @@ class OnboardingAIBriefScreen extends StatefulWidget {
   const OnboardingAIBriefScreen({
     super.key,
     required this.settings,
-    required this.threads,
-    required this.auth,
+    required this.api,
+    required this.onAuthenticated,
   });
 
   final AppSettings settings;
-  final ThreadStore threads;
-  final AuthService auth;
+  final MilloApi api;
+  final void Function(BuildContext context) onAuthenticated;
 
   @override
   State<OnboardingAIBriefScreen> createState() =>
@@ -70,8 +68,8 @@ class _OnboardingAIBriefScreenState extends State<OnboardingAIBriefScreen>
       MaterialPageRoute(
         builder: (_) => LoginScreen(
           settings: widget.settings,
-          threads: widget.threads,
-          auth: widget.auth,
+          api: widget.api,
+          onAuthenticated: widget.onAuthenticated,
         ),
       ),
     );
@@ -80,8 +78,11 @@ class _OnboardingAIBriefScreenState extends State<OnboardingAIBriefScreen>
   void _openShell() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) =>
-            MilloShell(settings: widget.settings, threads: widget.threads),
+        builder: (_) => LoginScreen(
+          settings: widget.settings,
+          api: widget.api,
+          onAuthenticated: widget.onAuthenticated,
+        ),
       ),
     );
   }

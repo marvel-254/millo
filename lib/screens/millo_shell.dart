@@ -6,7 +6,7 @@ import 'package:millo_app/screens/inbox_screen.dart';
 import 'package:millo_app/screens/settings_screen.dart';
 import 'package:millo_app/services/ai_service.dart';
 import 'package:millo_app/state/app_settings.dart';
-import 'package:millo_app/state/thread_store.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 
 const List<String> _navLabels = ['Inbox', 'Millo', 'Drafts', 'Settings'];
@@ -19,7 +19,7 @@ class MilloShell extends StatefulWidget {
   });
 
   final AppSettings settings;
-  final ThreadStore threads;
+  final MailStore threads;
 
   @override
   State<MilloShell> createState() => _MilloShellState();
@@ -68,7 +68,7 @@ class _MilloShellState extends State<MilloShell> {
             InboxScreen(store: widget.threads),
             AssistantScreen(settings: widget.settings, aiService: _aiService),
             DraftsScreen(store: widget.threads),
-            SettingsScreen(settings: widget.settings),
+            SettingsScreen(settings: widget.settings, mailStore: widget.threads),
           ],
         ),
       ),

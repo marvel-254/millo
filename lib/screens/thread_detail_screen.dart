@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/models/thread.dart';
-import 'package:millo_app/state/thread_store.dart';
+import 'package:millo_app/services/millo_api.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 
 class ThreadDetailScreen extends StatefulWidget {
@@ -12,7 +15,7 @@ class ThreadDetailScreen extends StatefulWidget {
   });
 
   final String threadId;
-  final ThreadStore store;
+  final MailStore store;
 
   @override
   State<ThreadDetailScreen> createState() => _ThreadDetailScreenState();
@@ -20,13 +23,38 @@ class ThreadDetailScreen extends StatefulWidget {
 
 class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
   final TextEditingController _controller = TextEditingController();
+  Thread? _thread;
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.store.markRead(widget.threadId);
+      if (mounted) unawaited(widget.store.markRead(widget.threadId));
     });
+    _loadThread();
+  }
+
+  Future<void> _loadThread() async {
+    setState(() {
+      _loading = true;
+    });
+    try {
+      _thread = await widget.store.loadThread(widget.threadId);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not load this thread.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -37,7 +65,20 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final thread = widget.store.findThread(widget.threadId);
+    final thread = _thread ?? widget.store.findThread(widget.threadId);
+
+    if (_loading && thread == null) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: const Text('Message'),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     if (thread == null) {
       return Scaffold(
@@ -48,14 +89,23 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
           ),
           title: const Text('Message'),
         ),
-        body: const Center(child: Text('This thread is no longer available')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error ?? 'This thread is no longer available'),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _loadThread, child: const Text('Retry')),
+            ],
+          ),
+        ),
       );
     }
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final canSend = _controller.text.trim().isNotEmpty;
+    final canSend = _controller.text.trim().isNotEmpty && !_sending;
 
     return AnimatedBuilder(
       animation: widget.store,
@@ -130,12 +180,18 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                     ),
                     const SizedBox(width: 4),
                     FilledButton(
-                      onPressed: canSend ? _send : null,
+                      onPressed: canSend ? () => _send() : null,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(48, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
-                      child: const Text('Send'),
+                      child: _sending
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Send'),
                     ),
                   ],
                 ),
@@ -147,20 +203,26 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     );
   }
 
-  void _send() {
+  Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _sending) return;
 
-    widget.store.reply(widget.threadId, text);
-    _controller.clear();
-    setState(() {});
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Reply sent'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    setState(() => _sending = true);
+    try {
+      final thread = await widget.store.reply(widget.threadId, text);
+      if (!mounted) return;
+      _thread = thread;
+      _controller.clear();
+      setState(() {});
+      _showMessage('Reply sent');
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(
+        error is ApiException ? error.message : 'Could not send reply.',
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   void _saveDraft() {
