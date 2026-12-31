@@ -1,35 +1,28 @@
 import 'package:flutter/material.dart';
 
-import 'package:millo_app/screens/millo_shell.dart';
-import 'package:millo_app/services/auth_service.dart';
+import 'package:millo_app/services/millo_api.dart';
 import 'package:millo_app/state/app_settings.dart';
-import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 import 'package:millo_app/widgets/ambient_background.dart';
 import 'package:millo_app/widgets/glass_card.dart';
 
 /// Sign-in screen.
 ///
-/// Source: `stitch_threadmymail_ai_client/sign_in/`.
-///
-/// Sign-in with a simple HS256 JWT session.
-///
-/// Email and password are checked for shape, [AuthService] mints a one-hour
-/// JWT, and the token is stored on device. Google has been removed. Passkey is
-/// kept as a visible entry point but is not wired yet. In production,
-/// [AuthService.signIn] should call your auth endpoint instead of minting the
-/// token locally.
+/// Authentication is handled by the Millo API. Credentials are validated
+/// server-side with password hashing; the app stores the returned session
+/// token in secure storage. Google has been removed. Passkey is kept as a
+/// visible entry point but is not wired yet.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.settings,
-    required this.threads,
-    required this.auth,
+    required this.api,
+    required this.onAuthenticated,
   });
 
   final AppSettings settings;
-  final ThreadStore threads;
-  final AuthService auth;
+  final MilloApi api;
+  final void Function(BuildContext context) onAuthenticated;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,21 +33,13 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _passwordVisible = false;
   bool _submitting = false;
+  bool _signUp = false;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
     super.dispose();
-  }
-
-  void _enterApp() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) =>
-            MilloShell(settings: widget.settings, threads: widget.threads),
-      ),
-    );
   }
 
   void _showMessage(String message) {
@@ -78,13 +63,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _submitting = true);
     try {
-      await widget.auth.signIn(email: email, password: password);
+      if (_signUp) {
+        await widget.api.signUp(email: email, password: password);
+      } else {
+        await widget.api.signIn(email: email, password: password);
+      }
       if (!mounted) return;
-      _enterApp();
+      widget.onAuthenticated(context);
     } catch (error) {
       if (!mounted) return;
       _showMessage(
-        error is ArgumentError ? error.message : 'Sign in failed. Try again.',
+        error is ApiException ? error.message : 'Sign in failed. Try again.',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -92,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _createWorkspace() {
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _signUp = !_signUp);
   }
 
   @override
@@ -133,12 +122,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Welcome back',
+                                      _signUp ? 'Create account' : 'Welcome back',
                                       style: theme.textTheme.displayLarge,
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      'Sign in to pick up where you left off.',
+                                      _signUp
+                                          ? 'Create an account to connect your mailbox.'
+                                          : 'Sign in to pick up where you left off.',
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
                                             color: colors.onSurface.withValues(
@@ -274,7 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             strokeWidth: 2,
                                           ),
                                         )
-                                      : const Text('Sign in'),
+                                      : Text(_signUp ? 'Create account' : 'Sign in'),
                                 ),
                               ],
                             ),
@@ -285,7 +276,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                'New to Millo? ',
+                                _signUp
+                                    ? 'Already have an account? Sign in'
+                                    : 'New to Millo? Create account',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: colors.onSurface.withValues(
                                     alpha: 0.72,
@@ -304,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 child: Text(
-                                  'Create workspace',
+                                  _signUp ? 'Sign in' : 'Create account',
                                   style: TextStyle(
                                     color: colors.primary,
                                     fontWeight: FontWeight.w600,

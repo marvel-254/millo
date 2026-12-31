@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/models/thread.dart';
-import 'package:millo_app/state/thread_store.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 import 'package:millo_app/screens/thread_detail_screen.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key, required this.store});
 
-  final ThreadStore store;
+  final MailStore store;
 
   @override
   State<InboxScreen> createState() => _InboxScreenState();

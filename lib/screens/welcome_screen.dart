@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'package:millo_app/screens/millo_shell.dart';
+import 'package:millo_app/screens/login_screen.dart';
 import 'package:millo_app/screens/onboarding_ai_brief_screen.dart';
-import 'package:millo_app/services/auth_service.dart';
+import 'package:millo_app/services/millo_api.dart';
 import 'package:millo_app/state/app_settings.dart';
-import 'package:millo_app/state/thread_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 import 'package:millo_app/widgets/ambient_background.dart';
 import 'package:millo_app/widgets/glass_card.dart';
@@ -13,13 +12,13 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({
     super.key,
     required this.settings,
-    required this.threads,
-    required this.auth,
+    required this.api,
+    required this.onAuthenticated,
   });
 
   final AppSettings settings;
-  final ThreadStore threads;
-  final AuthService auth;
+  final MilloApi api;
+  final void Function(BuildContext context) onAuthenticated;
 
   @override
   Widget build(BuildContext context) {
@@ -108,8 +107,8 @@ class WelcomeScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => OnboardingAIBriefScreen(
           settings: settings,
-          threads: threads,
-          auth: auth,
+          api: api,
+          onAuthenticated: onAuthenticated,
         ),
       ),
     );
@@ -118,7 +117,11 @@ class WelcomeScreen extends StatelessWidget {
   void _openShell(BuildContext context) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => MilloShell(settings: settings, threads: threads),
+        builder: (_) => LoginScreen(
+          settings: settings,
+          api: api,
+          onAuthenticated: onAuthenticated,
+        ),
       ),
     );
   }

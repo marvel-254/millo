@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/models/thread.dart';
-import 'package:millo_app/state/thread_store.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 
 class DraftsScreen extends StatelessWidget {
   const DraftsScreen({super.key, required this.store});
 
-  final ThreadStore store;
+  final MailStore store;
 
   @override
   Widget build(BuildContext context) {
