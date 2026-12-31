@@ -79,6 +79,36 @@ python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().
 The default SQLite file is for local development only. Use Postgres for a
 multi-user deployment.
 
+### Render
+
+A `render.yaml` blueprint is included for the API and a Postgres database. In
+the Render dashboard, create the project from the repository and apply the
+blueprint, or create the two resources manually with these settings:
+
+- Web service root: `backend`
+- Build: `pip install -r requirements.txt`
+- Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Health check: `/api/health`
+- Environment: `APP_ENV=production`, `PYTHON_VERSION=3.13`,
+  `WEB_ORIGIN=https://marvel-254.github.io`
+- `DATABASE_URL`: linked Postgres connection string
+- `JWT_SECRET` and `MAIL_ENCRYPTION_KEY`: generated values stored as Render
+  environment secrets
+
+Generate secrets with:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Keep `MAIL_ENCRYPTION_KEY` stable. Rotating it makes existing mailbox credentials
+unreadable. The free Render tiers have limits and may sleep or expire; check the
+current Render terms before relying on them for production mail data.
+
+The service needs outbound access to IMAP port 993 and SMTP ports 587/465. Some
+host plans block these; verify with a real mailbox connection after deploy.
+
 API tests:
 
 ```bash

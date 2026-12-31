@@ -1,0 +1,33 @@
+databases:
+  - name: millo-db
+    databaseName: millo
+    user: millo
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: millo-api
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    rootDirectory: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: WEB_ORIGIN
+        value: https://marvel-254.github.io
+      - key: DATABASE_URL
+        fromDatabase:
+          name: millo-db
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: MAIL_ENCRYPTION_KEY
+        sync: false
