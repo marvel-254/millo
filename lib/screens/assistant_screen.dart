@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:millo_app/services/ai_service.dart';
+import 'package:millo_app/services/millo_ai.dart';
 import 'package:millo_app/state/app_settings.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:millo_app/theme/phosphor.dart';
 
 class AssistantScreen extends StatefulWidget {
@@ -9,10 +11,12 @@ class AssistantScreen extends StatefulWidget {
     super.key,
     required this.settings,
     required this.aiService,
+    required this.store,
   });
 
   final AppSettings settings;
   final AiService aiService;
+  final MailStore store;
 
   @override
   State<AssistantScreen> createState() => _AssistantScreenState();
@@ -22,30 +26,28 @@ class _AssistantScreenState extends State<AssistantScreen> {
   final List<_ChatMessage> _messages = [
     const _ChatMessage(
       fromMe: false,
-      body: 'Morning Maya. You have 4 unread threads and one lease renewal '
-          'that needs a signature before Friday.',
-      time: '7:42',
-    ),
-    const _ChatMessage(
-      fromMe: true,
-      body: 'Good morning. What needs attention first?',
-      time: '7:45',
-    ),
-    const _ChatMessage(
-      fromMe: false,
-      body: 'Start with Sam Rivera. The updated lease is due Friday, and the '
-          'team lunch is confirmed for Tuesday.',
-      time: '7:45',
+      body: 'Ask me to summarize your inbox, prioritize it, draft a reply, '
+          'search by meaning, or compose an email.',
+      time: 'Just now',
     ),
   ];
 
   final TextEditingController _controller = TextEditingController();
+  late final MilloAi _ai;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _ai = MilloAi(api: widget.store.api);
+  }
+
   static const List<String> _prompts = [
-    'Summarize unread',
-    'Draft a reply',
-    'What is next',
+    'Summarize inbox',
+    'Prioritize inbox',
+    'Draft reply',
+    'Search inbox',
+    'Compose email',
   ];
 
   @override
@@ -54,69 +56,200 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.dispose();
   }
 
-  Future<void> _send(String text) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty || _busy) return;
+  Future<void> _send(String raw) async {
+      final text = raw.trim();
+      if (text.isEmpty || _busy) return;
 
-    setState(() {
-      _messages.add(
-        _ChatMessage(fromMe: true, body: trimmed, time: 'Just now'),
-      );
-      _controller.clear();
-      _busy = true;
-    });
+      setState(() {
+        _messages.add(_ChatMessage(fromMe: true, body: text, time: 'Just now'));
+        _controller.clear();
+        _busy = true;
+      });
 
-    if (!widget.settings.loaded || widget.settings.aiApiKey.isEmpty) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _showMessage('Add an AI API key in Settings to use Millo.');
-      return;
+      try {
+        final lower = text.toLowerCase();
+        if (lower == 'summarize inbox') {
+          await _summarizeInbox(prioritize: false);
+        } else if (lower == 'prioritize inbox') {
+          await _summarizeInbox(prioritize: true);
+        } else if (lower == 'draft reply') {
+          await _draftReply();
+        } else if (lower == 'search inbox') {
+          final query = await _ask('Search inbox', 'What should Millo look for?');
+          if (query != null && query.isNotEmpty) await _search(query);
+        } else if (lower == 'compose email') {
+          final instructions = await _ask(
+            'Compose email',
+            'What should the email say?',
+          );
+          if (instructions != null && instructions.isNotEmpty) {
+            await _compose(instructions);
+          }
+        } else if (lower.startsWith('search:')) {
+          await _search(text.substring(7).trim());
+        } else if (lower.startsWith('compose:')) {
+          await _compose(text.substring(8).trim());
+        } else {
+          final reply = await _ai.chat(
+            settings: widget.settings,
+            message: text,
+          );
+          _addAssistant(reply);
+        }
+      } catch (error) {
+        _showMessage(
+          error is AiException
+              ? error.message
+              : 'Millo could not complete that request.',
+        );
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
     }
 
-    try {
-      final reply = await widget.aiService.complete(
-        endpoint: widget.settings.aiBaseUrl,
-        apiKey: widget.settings.aiApiKey,
-        model: widget.settings.aiModel,
-        messages: [
-          const {
-            'role': 'system',
-            'content': 'You are Millo, a concise email assistant. Answer in '
-                'plain text, keep it short, and do not invent email details.',
-          },
-          {'role': 'user', 'content': trimmed},
-        ],
+    Future<void> _summarizeInbox({required bool prioritize}) async {
+      if (widget.store.threads.isEmpty) {
+        await widget.store.bootstrap();
+      }
+      final insight = await _ai.analyzeInbox(
+        settings: widget.settings,
+        threads: widget.store.threads,
+        limit: 10,
       );
+      if (insight.items.isEmpty) {
+        _addAssistant('No threads available to analyze yet.');
+        return;
+      }
+      final buffer = StringBuffer(
+        prioritize ? 'Prioritized inbox\n\n' : 'Inbox summary\n\n',
+      );
+      for (final item in insight.prioritized) {
+        final thread = item.thread;
+        final insight = item.insight;
+        buffer.writeln('${_priorityLabel(insight.priority)} - ${thread.senderName}');
+        buffer.writeln(insight.summary);
+        if (insight.actionItems.isNotEmpty) {
+          buffer.writeln('Actions: ${insight.actionItems.join(' ')}');
+        }
+        buffer.writeln();
+      }
+      _addAssistant(buffer.toString().trim());
+    }
 
+    Future<void> _draftReply() async {
+      if (widget.store.threads.isEmpty) {
+        await widget.store.bootstrap();
+      }
+      final threads = widget.store.threads;
+      if (threads.isEmpty) {
+        _addAssistant('Connect a mailbox and sync before asking for a reply.');
+        return;
+      }
+      final thread = threads.any((item) => item.unread)
+          ? threads.firstWhere((item) => item.unread)
+          : threads.first;
+      final reply = await _ai.smartReply(
+        settings: widget.settings,
+        thread: thread,
+      );
+      _addAssistant('Draft reply for ${thread.senderName}\n\n$reply');
+    }
+
+    Future<void> _search(String query) async {
+      if (query.isEmpty) return;
+      final results = await _ai.searchThreads(
+        settings: widget.settings,
+        threads: widget.store.threads,
+        query: query,
+      );
+      if (results.isEmpty) {
+        _addAssistant('No threads matched that search.');
+        return;
+      }
+      final buffer = StringBuffer('Search results\n\n');
+      for (final result in results.take(8)) {
+        final thread = result.thread;
+        buffer.writeln(
+          '${thread.senderName} - ${thread.subject}'
+          '${result.semantic ? '' : ' (keyword)'}',
+        );
+        buffer.writeln(thread.preview);
+        buffer.writeln();
+      }
+      _addAssistant(buffer.toString().trim());
+    }
+
+    Future<void> _compose(String instructions) async {
+      if (instructions.isEmpty) {
+        _addAssistant('Tell me what the email should say.');
+        return;
+      }
+      final draft = await _ai.composeEmail(
+        settings: widget.settings,
+        instructions: instructions,
+      );
+      _addAssistant(
+        draft.subject.isEmpty
+            ? draft.body
+            : 'Subject: ${draft.subject}\n\n${draft.body}',
+      );
+    }
+
+    Future<String?> _ask(String title, String hint) async {
+      final controller = TextEditingController();
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 5,
+            decoration: InputDecoration(hintText: hint),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('Run'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      return result;
+    }
+
+    void _addAssistant(String body) {
       if (!mounted) return;
       setState(() {
-        _messages.add(
-          _ChatMessage(fromMe: false, body: reply, time: 'Just now'),
-        );
-        _busy = false;
+        _messages.add(_ChatMessage(fromMe: false, body: body, time: 'Just now'));
       });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _showMessage(
-        'Millo could not reach the AI provider. Check your endpoint and key, '
-        'then try again.',
-      );
     }
-  }
 
-  void _showMessage(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
-  }
+    void _showMessage(String message) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+
+    String _priorityLabel(String priority) {
+      return switch (priority) {
+        'urgent' => 'URGENT',
+        'high' => 'HIGH',
+        'low' => 'LOW',
+        _ => 'NORMAL',
+      };
+    }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final canSend = _controller.text.trim().isNotEmpty && !_busy;
-    final connected = widget.settings.loaded && widget.settings.aiApiKey.isNotEmpty;
+    final connected = widget.settings.loaded && widget.store.mailbox != null;
 
     return SafeArea(
       bottom: false,
@@ -143,7 +276,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     children: [
                       Text('Millo', style: theme.textTheme.titleMedium),
                       Text(
-                        connected ? 'AI assistant' : 'Add a key to start',
+                        connected ? 'Server AI' : 'Connect a mailbox',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -163,7 +296,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    connected ? 'Connected' : 'No key',
+                    connected ? 'Connected' : 'No mailbox',
                     style: TextStyle(
                       fontSize: 12,
                       color: connected ? colors.primary : colors.onSurfaceVariant,

@@ -80,5 +80,68 @@ class AiService {
     return content;
   }
 
+  Future<List<double>> embed({
+    required String endpoint,
+    required String apiKey,
+    required String model,
+    required String input,
+  }) async {
+    final uri = Uri.parse(_embeddingEndpoint(endpoint));
+    if (!uri.hasScheme) {
+      throw const AiException('Enter a valid AI endpoint.');
+    }
+
+    final response = await _client
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $apiKey',
+          },
+          body: jsonEncode({
+            'model': model,
+            'input': input,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+
+    if (response.statusCode != 200) {
+      throw AiException('AI embedding request failed with status ${response.statusCode}.');
+    }
+
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } catch (_) {
+      throw const AiException('AI embedding response was not valid JSON.');
+    }
+
+    if (decoded is! Map<String, dynamic>) {
+      throw const AiException('AI embedding response had an unexpected shape.');
+    }
+    final data = decoded['data'];
+    if (data is! List || data.isEmpty) {
+      throw const AiException('AI embedding response had no data.');
+    }
+    final first = data.first;
+    if (first is! Map<String, dynamic>) {
+      throw const AiException('AI embedding response had an unexpected item.');
+    }
+    final vector = first['embedding'];
+    if (vector is! List) {
+      throw const AiException('AI embedding response had no vector.');
+    }
+    return vector
+        .whereType<num>()
+        .map((value) => value.toDouble())
+        .toList();
+  }
+
+  String _embeddingEndpoint(String chatEndpoint) {
+    final trimmed = chatEndpoint.replaceAll(RegExp(r'/chat/completions/?$'), '');
+    return Uri.parse('$trimmed/embeddings').toString();
+  }
+
   void dispose() => _client.close();
 }

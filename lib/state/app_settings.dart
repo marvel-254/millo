@@ -10,6 +10,8 @@ class AppSettings extends ChangeNotifier {
   String aiApiKey = '';
   String aiBaseUrl = 'https://api.openai.com/v1/chat/completions';
   String aiModel = 'gpt-4o-mini';
+  String aiEmbeddingModel = 'text-embedding-3-small';
+  String aiMemory = '';
   String smtpHost = 'smtp.example.com';
   int smtpPort = 587;
   String smtpUser = '';
@@ -22,6 +24,8 @@ class AppSettings extends ChangeNotifier {
     aiApiKey = prefs.getString('aiApiKey') ?? '';
     aiBaseUrl = prefs.getString('aiBaseUrl') ?? 'https://api.openai.com/v1/chat/completions';
     aiModel = prefs.getString('aiModel') ?? 'gpt-4o-mini';
+    aiEmbeddingModel = prefs.getString('aiEmbeddingModel') ?? 'text-embedding-3-small';
+    aiMemory = prefs.getString('aiMemory') ?? '';
     smtpHost = prefs.getString('smtpHost') ?? 'smtp.example.com';
     smtpPort = prefs.getInt('smtpPort') ?? 587;
     smtpUser = prefs.getString('smtpUser') ?? '';
@@ -36,6 +40,8 @@ class AppSettings extends ChangeNotifier {
     await prefs.setString('aiApiKey', aiApiKey);
     await prefs.setString('aiBaseUrl', aiBaseUrl);
     await prefs.setString('aiModel', aiModel);
+    await prefs.setString('aiEmbeddingModel', aiEmbeddingModel);
+    await prefs.setString('aiMemory', aiMemory);
     await prefs.setString('smtpHost', smtpHost);
     await prefs.setInt('smtpPort', smtpPort);
     await prefs.setString('smtpUser', smtpUser);

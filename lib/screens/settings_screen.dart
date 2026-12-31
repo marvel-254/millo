@@ -21,52 +21,22 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final TextEditingController _aiKey = TextEditingController();
-  late final TextEditingController _baseUrl = TextEditingController();
-  late final TextEditingController _model = TextEditingController();
-
-  bool _showKey = false;
-
   @override
   void initState() {
     super.initState();
-    if (widget.settings.loaded) {
-      _initializeControllers();
-    } else {
-      widget.settings.addListener(_onSettingsLoaded);
-    }
+    if (widget.settings.loaded) return;
+    widget.settings.addListener(_onSettingsLoaded);
   }
 
   void _onSettingsLoaded() {
     if (!widget.settings.loaded) return;
     widget.settings.removeListener(_onSettingsLoaded);
-    _initializeControllers();
-  }
-
-  void _initializeControllers() {
-    _aiKey.text = widget.settings.aiApiKey;
-    _baseUrl.text = widget.settings.aiBaseUrl;
-    _model.text = widget.settings.aiModel;
   }
 
   @override
   void dispose() {
     widget.settings.removeListener(_onSettingsLoaded);
-    _aiKey.dispose();
-    _baseUrl.dispose();
-    _model.dispose();
     super.dispose();
-  }
-
-  void _save() {
-    widget.settings.aiApiKey = _aiKey.text.trim();
-    widget.settings.aiBaseUrl = _baseUrl.text.trim();
-    widget.settings.aiModel = _model.text.trim();
-    widget.settings.save();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Settings saved')),
-    );
   }
 
   @override
@@ -121,57 +91,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               _Section(
-                icon: PhRegular.key,
-                title: 'AI provider',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: _aiKey,
-                      onChanged: (_) => setState(() {}),
-                      obscureText: !_showKey,
-                      decoration: InputDecoration(
-                        hintText: 'API key',
-                        suffixIcon: IconButton(
-                          tooltip: _showKey ? 'Hide key' : 'Show key',
-                          icon: Icon(_showKey ? PhRegular.eyeSlash : PhRegular.eye),
-                          onPressed: () => setState(() => _showKey = !_showKey),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _baseUrl,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Endpoint',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _model,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Model',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Stored on this device and sent only to your endpoint.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                icon: PhRegular.sparkle,
+                title: 'AI backend',
+                child: Text(
+                  'Millo runs analysis, replies, chat, and compose on the '
+                  'Render backend. AI and Composio keys stay server-side; '
+                  'the app never stores an AI provider key.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ),
               _Section(
@@ -185,12 +113,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
+              Text(
+                'Settings are saved automatically.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
-                child: const Text('Save settings'),
               ),
             ],
           ),

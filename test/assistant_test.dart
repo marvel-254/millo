@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,32 +5,20 @@ import 'package:http/testing.dart';
 import 'package:millo_app/screens/assistant_screen.dart';
 import 'package:millo_app/services/ai_service.dart';
 import 'package:millo_app/state/app_settings.dart';
+import 'package:millo_app/state/mail_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_millo_api.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('assistant sends a prompt and shows the provider reply',
+  testWidgets('assistant summarizes the inbox through the server',
       (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({
-      'aiApiKey': 'test-key',
-      'aiBaseUrl': 'https://example.test/v1/chat/completions',
-      'aiModel': 'test-model',
-    });
-
     final settings = AppSettings();
-    final service = AiService(
-      client: MockClient((_) async => http.Response(
-        jsonEncode({
-          'choices': [
-            {'message': {'content': 'Here is the summary.'}},
-          ],
-        }),
-        200,
-      )),
-    );
+    final store = MailStore(FakeMilloApi());
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -41,29 +27,30 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AssistantScreen(settings: settings, aiService: service),
+          body: AssistantScreen(
+            settings: settings,
+            aiService: AiService(
+              client: MockClient((_) async => http.Response('{}', 200)),
+            ),
+            store: store,
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Summarize my inbox');
+    await tester.enterText(find.byType(TextField), 'Summarize inbox');
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(IconButton).last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Here is the summary.'), findsOneWidget);
-    expect(find.text('Millo is thinking'), findsNothing);
-
-    service.dispose();
+    expect(find.textContaining('Mock summary for thread'), findsWidgets);
   });
 
-  testWidgets('assistant asks for a key when none is saved',
+  testWidgets('assistant answers a chat message through the server',
       (WidgetTester tester) async {
     final settings = AppSettings();
-    final service = AiService(
-      client: MockClient((_) async => http.Response('{}', 200)),
-    );
+    final store = MailStore(FakeMilloApi());
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -72,7 +59,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AssistantScreen(settings: settings, aiService: service),
+          body: AssistantScreen(
+            settings: settings,
+            aiService: AiService(
+              client: MockClient((_) async => http.Response('{}', 200)),
+            ),
+            store: store,
+          ),
         ),
       ),
     );
@@ -80,14 +73,9 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Hello');
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(IconButton));
-    await tester.pump();
+    await tester.tap(find.byType(IconButton).last);
+    await tester.pumpAndSettle();
 
-    expect(
-      find.text('Add an AI API key in Settings to use Millo.'),
-      findsOneWidget,
-    );
-
-    service.dispose();
+    expect(find.text('Mock chat: Hello'), findsOneWidget);
   });
 }

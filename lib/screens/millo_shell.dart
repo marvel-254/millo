@@ -65,8 +65,12 @@ class _MilloShellState extends State<MilloShell> {
         child: IndexedStack(
           index: _tab,
           children: [
-            InboxScreen(store: widget.threads),
-            AssistantScreen(settings: widget.settings, aiService: _aiService),
+            InboxScreen(store: widget.threads, settings: widget.settings),
+            AssistantScreen(
+              settings: widget.settings,
+              aiService: _aiService,
+              store: widget.threads,
+            ),
             DraftsScreen(store: widget.threads),
             SettingsScreen(settings: widget.settings, mailStore: widget.threads),
           ],

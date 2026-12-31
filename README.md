@@ -3,12 +3,13 @@
 > AI-assisted mobile email client with a real backend.
 
 Millo is an email client built for startup founders and operators who want clarity
-over inbox noise. The app uses its **Warm Glass** design language; the landing
-page is a separate, darker, tech-forward presentation.
+over inbox noise. The app uses a dark, restrained interface; the landing page
+is a separate, darker, tech-forward presentation.
 
-Built with **Flutter** (Dart) and **FastAPI** (Python). The app now talks to a real
-backend for accounts, mailbox connections, IMAP sync, and SMTP replies instead of
-using an in-memory mock thread store.
+Built with **Flutter** (Dart) and **FastAPI** (Python). The app talks to a real
+backend for accounts, mailbox connections, IMAP sync, and SMTP replies. AI
+analysis, drafting, and chat run on the backend; Composio is the gateway for
+Gmail, GitHub, and Drive actions.
 
 ## Status
 
@@ -17,8 +18,10 @@ using an in-memory mock thread store.
   detail, replies, drafts, settings, and mailbox connection are wired to it.
 - **Done:** backend API tests and Flutter widget/unit tests pass; a release web
   build succeeds.
-- **Pending:** a production backend deployment, a real IMAP/SMTP account login,
-  and an end-to-end device smoke test.
+- **Done:** server-side AI analysis, replies, chat, and compose; Composio agent
+  endpoint with previews, permissions, and an action log.
+- **Pending:** a production backend deployment with AI/Composio secrets, a real
+  IMAP/SMTP account login, and an end-to-end device smoke test.
 - **Not wired:** passkey sign-in (visible but explicitly unavailable). Google was
   removed.
 
@@ -68,6 +71,15 @@ Production environment variables:
 | `MAIL_ENCRYPTION_KEY` | Yes in production | Fernet key |
 | `WEB_ORIGIN` | Recommended | App origin(s) allowed by CORS; default `*` for development |
 | `JWT_EXPIRE_DAYS` | No | Default 7 |
+| `AI_API_KEY` | For AI features | Server-side provider key; never sent to the app |
+| `AI_MODEL` | No | Default `gpt-4o-mini` |
+| `AI_BASE_URL` | No | OpenAI-compatible chat endpoint |
+| `AI_EMBEDDING_MODEL` | No | Default `text-embedding-3-small` |
+| `AI_EMBEDDING_BASE_URL` | No | OpenAI-compatible embeddings endpoint |
+| `COMPOSIO_API_KEY` | For Composio actions | Composio project API key, not a user CLI key |
+| `COMPOSIO_USER_ID` | Optional | Restricts connected accounts to one user |
+| `COMPOSIO_GMAIL_ACCOUNT_ID` | For Gmail actions | Connected account ID from Composio |
+| `COMPOSIO_GOOGLEDRIVE_ACCOUNT_ID` | For Drive actions | Connected account ID from Composio |
 
 Generate production secrets:
 
@@ -115,6 +127,47 @@ API tests:
 cd backend
 python3 -m pytest -q tests/test_api.py
 ```
+
+## AI and Composio
+
+Millo's AI layer is server-side. The Flutter app calls the backend; provider
+keys are never placed in the app or in the browser build.
+
+- `backend/app/ai.py` calls an OpenAI-compatible chat/embeddings API.
+- `backend/app/composio.py` calls Composio's REST API to execute tools for a
+  connected account.
+- `backend/app/main.py` exposes the AI routes and enforces per-tool permissions.
+- `memories`, `permissions`, and `agent_actions` tables store personal memory,
+  tool permissions, and an audit log in Postgres.
+
+Routes:
+
+| Route | Purpose |
+| :--- | :--- |
+| `POST /api/ai/analyze-inbox` | Summarize and prioritize the newest threads |
+| `POST /api/ai/analyze-thread` | Summarize one thread, including meetings and spam signals |
+| `POST /api/ai/reply` | Draft a reply; does not send |
+| `POST /api/ai/compose` | Draft a new email from instructions |
+| `POST /api/ai/search` | Semantic search over the mailbox; keyword fallback |
+| `POST /api/ai/agent` | Choose a Composio tool, preview it, and execute with `confirm: true` |
+| `GET/POST/DELETE /api/ai/memory` | Read/write persistent personal memory |
+| `GET /api/ai/composio/accounts` | List connected Composio accounts |
+| `GET /api/ai/status` | Show whether AI/Composio are configured |
+
+The agent is deliberately two-step. `confirm: false` returns the chosen tool and
+arguments. `confirm: true` executes only if a permission row allows the tool, and
+writes an `agent_actions` row. The current tool catalog is `GMAIL_SEND_EMAIL`,
+`GMAIL_CREATE_EMAIL_DRAFT`, `GITHUB_CREATE_ISSUE`, and
+`GOOGLEDRIVE_CREATE_FILE`. Gmail and Drive are the personal-use path; GitHub is
+included for completeness.
+
+Composio is the integration gateway, not the reasoning layer. Millo chooses the
+tool and arguments from the email context; Composio authenticates and executes
+against the connected account. Connect Gmail and Drive in Composio for the project
+that owns `COMPOSIO_API_KEY`, then set the matching connected account IDs.
+
+The Flutter app uses the backend for inbox/thread analysis, replies, chat, and
+compose. Settings no longer asks for an AI key.
 
 ## Flutter app
 

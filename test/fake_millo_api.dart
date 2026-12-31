@@ -1,3 +1,4 @@
+import 'package:millo_app/models/ai_insight.dart';
 import 'package:millo_app/models/mailbox.dart';
 import 'package:millo_app/models/thread.dart';
 import 'package:millo_app/services/millo_api.dart';
@@ -126,5 +127,35 @@ class FakeMilloApi implements MilloApi {
   @override
   Future<Message> replyThread(int threadId, String body) async {
     return Message(body: body, fromMe: true, time: 'Just now');
+  }
+
+  @override
+  Future<ThreadInsight> analyzeThread(int threadId) async {
+    return ThreadInsight(
+      summary: 'Mock summary for thread $threadId.',
+      priority: 'normal',
+      actionItems: const [],
+      keyPoints: const [],
+    );
+  }
+
+  @override
+  Future<String> draftReply(int threadId, {String instructions = ''}) async {
+    return 'Mock reply for thread $threadId.';
+  }
+
+  @override
+  Future<String> chat(String message) async => 'Mock chat: $message';
+
+  @override
+  Future<EmailDraft> composeEmail({
+    required String instructions,
+    String recipient = '',
+    String subject = '',
+  }) async {
+    return EmailDraft(
+      subject: 'Mock subject',
+      body: 'Mock body for: $instructions',
+    );
   }
 }

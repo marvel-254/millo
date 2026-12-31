@@ -248,7 +248,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-3')));
     await settle(tester);
 
-    expect(find.text('AI provider'), findsOneWidget);
+    expect(find.text('AI backend'), findsOneWidget);
 
     await tester.tap(find.text('Dark'));
     await tester.pump();
