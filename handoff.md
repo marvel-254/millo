@@ -3,7 +3,7 @@
 **Purpose:** working state of every track in the Millo project, required secrets,
 and the immediate next steps. Read this before continuing the build.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-31
 
 ---
 
@@ -58,6 +58,29 @@ Last updated: 2026-12-27
   The authoritative spec is
   `stitch_threadmymail_ai_client/millo_flutter_design_spec.md`. The AI Brief
   3D render is copied into `assets/images/` and ships in the app.
+
+---
+
+## 2b. AI and Composio (current)
+
+Millo's AI is server-side. The Flutter app calls FastAPI for inbox/thread
+analysis, reply drafts, chat, and compose. `backend/app/ai.py` talks to an
+OpenAI-compatible provider; `backend/app/composio.py` calls Composio's REST API.
+`/api/ai/agent` returns a preview with `confirm: false` and executes only with
+`confirm: true`, after checking a `permissions` row and writing an `agent_actions`
+log.
+
+Added tables: `memories`, `permissions`, `agent_actions`. Backend tests cover
+analysis, reply, chat, agent preview/execution, and memory (9 tests total).
+
+Render must have `AI_API_KEY`, `COMPOSIO_API_KEY`, and the connected-account IDs.
+The Composio project API key must come from the same project that owns the Gmail/
+Drive connections; the local CLI's `uak_...` user key is rejected by the project
+REST endpoint. Set `COMPOSIO_GMAIL_ACCOUNT_ID` and
+`COMPOSIO_GOOGLEDRIVE_ACCOUNT_ID` from that project.
+
+Still open: deploying the updated service with those secrets, connecting Gmail
+and Drive in Composio, and a real mailbox/device smoke test.
 
 ---
 
